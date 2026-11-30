@@ -878,9 +878,10 @@ public class Router {
   }
 
   private void setAnnotatedFrameTitle(Component component) {
-    annotatedTitleComponent = null;
     FrameTitle frameTitle = component.getClass().getAnnotation(FrameTitle.class);
     if (frameTitle == null) {
+      annotatedTitleComponent = null;
+
       return;
     }
 
@@ -905,10 +906,10 @@ public class Router {
   }
 
   private void handleLocaleChange(LocaleEvent event) {
-    if (annotatedTitleComponent != null
-        && annotatedTitleComponent.getWindow() instanceof Frame frame
+    Component component = annotatedTitleComponent;
+    if (component != null && component.getWindow() instanceof Frame frame
         && Objects.equals(frame.getTitle(), annotatedTitle)) {
-      setAnnotatedFrameTitle(annotatedTitleComponent);
+      setAnnotatedFrameTitle(component);
     }
   }
 
