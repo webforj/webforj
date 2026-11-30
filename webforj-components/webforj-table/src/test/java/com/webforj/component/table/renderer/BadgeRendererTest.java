@@ -1,5 +1,6 @@
 package com.webforj.component.table.renderer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,5 +83,39 @@ class BadgeRendererTest {
   void shouldBuildAlwaysWithOwnContent() {
     BadgeRenderer<String> r = new BadgeRenderer<>("New");
     assertFalse(r.build().contains("cell.value != null"));
+  }
+
+  @Test
+  void shouldPlaceIconAtContentWhenContentEqualsTagName() {
+    BadgeRenderer<String> r = new BadgeRenderer<>("dwc-badge");
+    r.setIcon(new TestIconDefinition("edit", "tabler"));
+    String expected = """
+        <dwc-badge
+          expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+          <dwc-icon name='edit' pool='tabler'></dwc-icon> dwc-badge
+        </dwc-badge>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldPlaceIconAtContentWhenContentEqualsAttributeValue() {
+    BadgeRenderer<String> r = new BadgeRenderer<>("success", BadgeTheme.SUCCESS);
+    r.setIcon(new TestIconDefinition("edit", "tabler"));
+    String expected = """
+        <dwc-badge
+          theme='success' expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+          <dwc-icon name='edit' pool='tabler'></dwc-icon> success
+        </dwc-badge>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
   }
 }

@@ -62,16 +62,20 @@ abstract class AbstractActionLinkRenderer<T> extends AbstractElementRenderer<T> 
     setAttribute("href", "<%- '" + getHrefPrefix() + "' + cell.value %>", false);
     setAttribute("tabindex", "-1", false);
     setAttribute("style", "color:inherit;text-decoration:none", false);
-    String html = super.build();
+
+    return toValueTemplate(super.build());
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  String buildContent() {
     if (icon != null) {
       String iconHtml = "<dwc-icon name='" + icon.getName() + "' pool='" + icon.getPool()
           + "' theme='" + toAttributeValue(iconTheme) + "'></dwc-icon> ";
-      String content = getContent();
-      String resolvedContent = content == null ? "<%- cell.value %>" : content;
-      html = html.replace(resolvedContent, iconHtml + resolvedContent);
+      return iconHtml + super.buildContent();
     }
 
-    return toValueTemplate(html);
+    return super.buildContent();
   }
 
   private void applyIconTheme(IconDefinition<?> icon) {

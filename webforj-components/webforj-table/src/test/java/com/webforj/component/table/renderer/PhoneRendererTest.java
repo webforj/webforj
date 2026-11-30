@@ -55,4 +55,40 @@ class PhoneRendererTest {
     assertTrue(html.startsWith("<% if (cell.value != null && cell.value !== '') { %>"));
     assertTrue(html.endsWith("<% } %>"));
   }
+
+  @Test
+  void shouldPlaceIconAtContentWhenContentEqualsTagName() {
+    PhoneRenderer<String> r = new PhoneRenderer<>();
+    r.setContent("a");
+    String expected = """
+        <%% if (cell.value != null && cell.value !== '') { %%><a
+          tabindex='-1' style='color:inherit;text-decoration:none' href='<%%- 'tel:' + \
+        cell.value %%>'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+          <dwc-icon name='phone' pool='tabler' theme='primary'></dwc-icon> a
+        </a>
+        <%% } %%>""".formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldPlaceIconAtContentWhenContentEqualsAttributeValue() {
+    PhoneRenderer<String> r = new PhoneRenderer<>();
+    r.setAttribute("title", "<%- cell.value %>");
+    String expected = """
+        <%% if (cell.value != null && cell.value !== '') { %%><a
+          tabindex='-1' style='color:inherit;text-decoration:none' href='<%%- 'tel:' + \
+        cell.value %%>' title='<%%- cell.value %%>'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+          <dwc-icon name='phone' pool='tabler' theme='primary'></dwc-icon> <%%- cell.value %%>
+        </a>
+        <%% } %%>""".formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
 }

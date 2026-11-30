@@ -26,7 +26,6 @@ public abstract class AbstractVoidElementRenderer<T> extends Renderer<T> {
   /** {@inheritDoc} */
   @Override
   public String build() {
-    String theContent = content == null ? "<%- cell.value %>" : content;
     return /* html */"""
         <%1$s
           %2$s
@@ -36,7 +35,7 @@ public abstract class AbstractVoidElementRenderer<T> extends Renderer<T> {
           onclick="this.getRootNode().host['__%3$s__'](this)">
           %4$s
         </%1$s>
-        """.formatted(getNodeName(), getAttributesAsString(), getKey(), theContent);
+        """.formatted(getNodeName(), getAttributesAsString(), getKey(), buildContent());
   }
 
   /**
@@ -98,6 +97,15 @@ public abstract class AbstractVoidElementRenderer<T> extends Renderer<T> {
    */
   String getContent() {
     return content;
+  }
+
+  /**
+   * Builds the markup placed between the opening and the closing tag of the element.
+   *
+   * @return the content markup
+   */
+  String buildContent() {
+    return content == null ? "<%- cell.value %>" : content;
   }
 
   /** {@inheritDoc} */

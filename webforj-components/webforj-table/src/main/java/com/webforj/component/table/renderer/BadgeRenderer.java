@@ -160,15 +160,20 @@ public class BadgeRenderer<T> extends AbstractElementRenderer<T> {
   public String build() {
     setAttribute(EXPANSE_ATTR, "", false);
     String html = super.build();
-    String content = getContent();
+
+    return getContent() == null ? toValueTemplate(html) : html;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  String buildContent() {
     if (icon != null) {
       String iconHtml =
           "<dwc-icon name='" + icon.getName() + "' pool='" + icon.getPool() + "'></dwc-icon> ";
-      String resolvedContent = content == null ? "<%- cell.value %>" : content;
-      html = html.replace(resolvedContent, iconHtml + resolvedContent);
+      return iconHtml + super.buildContent();
     }
 
-    return content == null ? toValueTemplate(html) : html;
+    return super.buildContent();
   }
 
   private static String toHex(Color color) {
