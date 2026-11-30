@@ -16,7 +16,7 @@ import com.webforj.component.icons.IconDefinition;
 @NodeName("a")
 abstract class AbstractActionLinkRenderer<T> extends AbstractElementRenderer<T> {
   private IconDefinition<?> icon;
-  private Theme iconTheme = Theme.PRIMARY;
+  private Theme iconTheme;
 
   /**
    * Creates a new link renderer with the given icon.
@@ -75,6 +75,7 @@ abstract class AbstractActionLinkRenderer<T> extends AbstractElementRenderer<T> 
   }
 
   private void applyIconTheme(IconDefinition<?> icon) {
+    iconTheme = Theme.PRIMARY;
     if (icon instanceof Icon iconInstance && iconInstance.getTheme() != null
         && iconInstance.getTheme() != Theme.DEFAULT) {
       iconTheme = iconInstance.getTheme();

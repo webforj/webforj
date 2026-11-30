@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.webforj.component.Theme;
+import com.webforj.component.icons.TablerIcon;
 import org.junit.jupiter.api.Test;
 
 class EmailRendererTest {
@@ -35,6 +37,16 @@ class EmailRendererTest {
     r.setIcon(new TestIconDefinition("at", "custom"));
     String html = r.build();
     assertTrue(html.contains("<dwc-icon name='at' pool='custom' theme='primary'></dwc-icon>"));
+  }
+
+  @Test
+  void shouldResetIconThemeToPrimaryWhenReplacedIconHasDefaultTheme() {
+    EmailRenderer<String> r = new EmailRenderer<>(TablerIcon.create("mail").setTheme(Theme.DANGER));
+    assertTrue(
+        r.build().contains("<dwc-icon name='mail' pool='tabler' theme='danger'></dwc-icon>"));
+
+    r.setIcon(TablerIcon.create("at"));
+    assertTrue(r.build().contains("<dwc-icon name='at' pool='tabler' theme='primary'></dwc-icon>"));
   }
 
   @Test
