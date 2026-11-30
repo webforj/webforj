@@ -9,8 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,15 +21,23 @@ import com.basis.bbj.proxies.BBjSysGui;
 import com.basis.bbj.proxies.sysgui.BBjTopLevelWindow;
 import com.basis.startup.type.BBjException;
 import com.basis.startup.type.BBjVector;
+import com.webforj.App;
 import com.webforj.Environment;
 import com.webforj.Page;
 import com.webforj.component.Component;
 import com.webforj.component.element.ElementCompositeContainer;
 import com.webforj.component.element.annotation.NodeName;
 import com.webforj.component.window.Frame;
+import com.webforj.component.window.Window;
 import com.webforj.conceiver.ConceiverProvider;
 import com.webforj.conceiver.DefaultConceiver;
 import com.webforj.dispatcher.EventListener;
+import com.webforj.i18n.LocaleObserver;
+import com.webforj.i18n.LocaleObserverRegistry;
+import com.webforj.i18n.TranslationResolver;
+import com.webforj.i18n.event.LocaleEvent;
+import com.webforj.router.annotation.FrameTitle;
+import com.webforj.router.concern.HasFrameTitle;
 import com.webforj.router.event.ActivateEvent;
 import com.webforj.router.event.DidEnterEvent;
 import com.webforj.router.event.DidLeaveEvent;
@@ -46,6 +56,7 @@ import com.webforj.router.observer.WillEnterObserver;
 import com.webforj.router.observer.WillLeaveObserver;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -55,7 +66,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 
 
@@ -640,6 +654,161 @@ class RouterTest {
     }
   }
 
+  @Nested
+  class FrameTitles {
+    MockedStatic<App> mockedApp;
+    MockedStatic<LocaleObserverRegistry> mockedLocaleObserverRegistry;
+    LocaleObserverRegistry localeObserverRegistry;
+    TranslationResolver resolver;
+
+    @BeforeEach
+    void setup() {
+      registry.register("/titled", TitledView.class);
+      registry.register("/literal", LiteralTitledView.class);
+      registry.register("/observed", ObservedTitledView.class);
+      registry.register("/untitled", UntitledObservedView.class);
+
+      mockedApp = mockStatic(App.class);
+      mockedApp.when(App::getFrames).thenCallRealMethod();
+      resolver = mock(TranslationResolver.class);
+      when(resolver.find(any(), any())).thenReturn(Optional.empty());
+      when(resolver.find("page.title", Locale.ENGLISH)).thenReturn(Optional.of("Page"));
+      mockedApp.when(App::getTranslationResolver).thenReturn(resolver);
+      mockedApp.when(App::getLocale).thenReturn(Locale.ENGLISH);
+
+      localeObserverRegistry = mock(LocaleObserverRegistry.class);
+      mockedLocaleObserverRegistry = mockStatic(LocaleObserverRegistry.class);
+      mockedLocaleObserverRegistry.when(LocaleObserverRegistry::getCurrent)
+          .thenReturn(localeObserverRegistry);
+    }
+
+    @AfterEach
+    void teardown() {
+      mockedLocaleObserverRegistry.close();
+      mockedApp.close();
+    }
+
+    @Test
+    void shouldSetTheTranslationOfTheKeyAsTheFrameTitle() {
+      AtomicReference<TitledView> view = new AtomicReference<>();
+
+      router.navigate(new Location("/titled"), c -> view.set((TitledView) c.orElseThrow()));
+
+      verify(view.get().frame).setTitle("Page");
+    }
+
+    @Test
+    void shouldSetValueWithoutTranslationAsWritten() {
+      AtomicReference<LiteralTitledView> view = new AtomicReference<>();
+
+      router.navigate(new Location("/literal"), c -> view.set((LiteralTitledView) c.orElseThrow()));
+
+      verify(view.get().frame).setTitle("Users");
+    }
+
+    @Test
+    void shouldSetValueAsWrittenWhenTheLookupFails() {
+      when(resolver.find("page.title", Locale.ENGLISH)).thenThrow(new IllegalStateException());
+      AtomicReference<TitledView> view = new AtomicReference<>();
+
+      router.navigate(new Location("/titled"), c -> view.set((TitledView) c.orElseThrow()));
+
+      verify(view.get().frame).setTitle("page.title");
+    }
+
+    @Test
+    void shouldNotSetTheTitleAfterListenersAreRemoved() {
+      AtomicReference<TitledView> view = new AtomicReference<>();
+      ArgumentCaptor<LocaleObserver> observer = ArgumentCaptor.forClass(LocaleObserver.class);
+      router.navigate(new Location("/titled"), c -> view.set((TitledView) c.orElseThrow()));
+      verify(localeObserverRegistry).register(observer.capture());
+
+      router.removeAllListeners();
+      when(resolver.find("page.title", Locale.GERMAN)).thenReturn(Optional.of("Seite"));
+      mockedApp.when(App::getLocale).thenReturn(Locale.GERMAN);
+      observer.getValue().onLocaleChange(new LocaleEvent(router, Locale.GERMAN));
+
+      verify(localeObserverRegistry).unregister(observer.getValue());
+      verify(view.get().frame, never()).setTitle("Seite");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/titled", "/untitled"})
+    void shouldSetTheTranslatedTitleAgainWhenTheLocaleChanges(String route) {
+      AtomicReference<Component> view = new AtomicReference<>();
+      ArgumentCaptor<LocaleObserver> observer = ArgumentCaptor.forClass(LocaleObserver.class);
+      router.navigate(new Location(route), c -> view.set(c.orElseThrow()));
+      verify(localeObserverRegistry).register(observer.capture());
+
+      when(resolver.find("page.title", Locale.GERMAN)).thenReturn(Optional.of("Seite"));
+      mockedApp.when(App::getLocale).thenReturn(Locale.GERMAN);
+      observer.getValue().onLocaleChange(new LocaleEvent(router, Locale.GERMAN));
+
+      verify((Frame) view.get().getWindow()).setTitle("Seite");
+    }
+
+    @Test
+    void shouldKeepTheTitleOfHasFrameTitleWhenTheLocaleChanges() {
+      AtomicReference<ObservedTitledView> view = new AtomicReference<>();
+      ArgumentCaptor<LocaleObserver> observer = ArgumentCaptor.forClass(LocaleObserver.class);
+      router.navigate(new Location("/observed"),
+          c -> view.set((ObservedTitledView) c.orElseThrow()));
+      verify(localeObserverRegistry).register(observer.capture());
+
+      when(resolver.find("page.title", Locale.GERMAN)).thenReturn(Optional.of("Seite"));
+      mockedApp.when(App::getLocale).thenReturn(Locale.GERMAN);
+      observer.getValue().onLocaleChange(new LocaleEvent(router, Locale.GERMAN));
+
+      InOrder titles = inOrder(view.get().frame);
+      titles.verify(view.get().frame).setTitle("Page");
+      titles.verify(view.get().frame).setTitle("Observed");
+      verify(view.get().frame, never()).setTitle("Seite");
+    }
+
+    @Test
+    void shouldKeepTitleSetByTheViewWhenTheLocaleChanges() {
+      AtomicReference<TitledView> view = new AtomicReference<>();
+      ArgumentCaptor<LocaleObserver> observer = ArgumentCaptor.forClass(LocaleObserver.class);
+      router.navigate(new Location("/titled"), c -> view.set((TitledView) c.orElseThrow()));
+      verify(localeObserverRegistry).register(observer.capture());
+      view.get().frame.setTitle("Orders (3)");
+
+      when(resolver.find("page.title", Locale.GERMAN)).thenReturn(Optional.of("Seite"));
+      mockedApp.when(App::getLocale).thenReturn(Locale.GERMAN);
+      observer.getValue().onLocaleChange(new LocaleEvent(router, Locale.GERMAN));
+
+      verify(view.get().frame, never()).setTitle("Seite");
+    }
+
+    @Test
+    void shouldNotSetTheTitleOfLeftViewWhenTheLocaleChanges() {
+      AtomicReference<TitledView> view = new AtomicReference<>();
+      ArgumentCaptor<LocaleObserver> observer = ArgumentCaptor.forClass(LocaleObserver.class);
+      router.navigate(new Location("/titled"), c -> view.set((TitledView) c.orElseThrow()));
+      verify(localeObserverRegistry).register(observer.capture());
+      router.navigate(new Location("/literal"));
+
+      when(resolver.find("page.title", Locale.GERMAN)).thenReturn(Optional.of("Seite"));
+      mockedApp.when(App::getLocale).thenReturn(Locale.GERMAN);
+      observer.getValue().onLocaleChange(new LocaleEvent(router, Locale.GERMAN));
+
+      verify(view.get().frame, never()).setTitle("Seite");
+    }
+  }
+
+  static Frame mockTitledFrame() {
+    Frame frame = mock(Frame.class);
+    AtomicReference<String> title = new AtomicReference<>();
+    when(frame.setTitle(any())).thenAnswer(invocation -> {
+      title.set(invocation.getArgument(0));
+
+      return frame;
+    });
+    when(frame.getTitle()).thenAnswer(invocation -> title.get());
+
+    return frame;
+  }
+
   @NodeName("view-nonregistered")
   public static class NonRegisteredView extends ElementCompositeContainer {
     // Mock implementation
@@ -649,6 +818,62 @@ class RouterTest {
   @NodeName("view-about")
   public static class AboutView extends ElementCompositeContainer {
     // Mock implementation
+  }
+
+  @NodeName("view-titled")
+  @FrameTitle("page.title")
+  public static class TitledView extends ElementCompositeContainer {
+    final Frame frame = mockTitledFrame();
+
+    @Override
+    public Window getWindow() {
+      return frame;
+    }
+  }
+
+  @NodeName("view-literal-titled")
+  @FrameTitle("Users")
+  public static class LiteralTitledView extends ElementCompositeContainer {
+    final Frame frame = mockTitledFrame();
+
+    @Override
+    public Window getWindow() {
+      return frame;
+    }
+  }
+
+  @NodeName("view-observed-titled")
+  @FrameTitle("page.title")
+  public static class ObservedTitledView extends ElementCompositeContainer
+      implements HasFrameTitle {
+    final Frame frame = mockTitledFrame();
+
+    @Override
+    public Window getWindow() {
+      return frame;
+    }
+
+    @Override
+    public String getFrameTitle(NavigationContext context, ParametersBag parameters) {
+      return "Observed";
+    }
+  }
+
+  @NodeName("view-untitled-observed")
+  @FrameTitle("page.title")
+  public static class UntitledObservedView extends ElementCompositeContainer
+      implements HasFrameTitle {
+    final Frame frame = mockTitledFrame();
+
+    @Override
+    public Window getWindow() {
+      return frame;
+    }
+
+    @Override
+    public String getFrameTitle(NavigationContext context, ParametersBag parameters) {
+      return null;
+    }
   }
 
   @NodeName("view-main")

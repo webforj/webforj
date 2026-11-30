@@ -1,6 +1,7 @@
 package com.webforj.router;
 
 import com.google.gson.Gson;
+import com.webforj.App;
 import com.webforj.Page;
 import com.webforj.ViewTransition;
 import com.webforj.component.Component;
@@ -10,6 +11,9 @@ import com.webforj.dispatcher.EventDispatcher;
 import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.environment.ObjectTable;
+import com.webforj.i18n.LocaleObserver;
+import com.webforj.i18n.LocaleObserverRegistry;
+import com.webforj.i18n.event.LocaleEvent;
 import com.webforj.router.annotation.FrameTitle;
 import com.webforj.router.annotation.RouteTransition;
 import com.webforj.router.concern.HasFrameTitle;
@@ -26,6 +30,8 @@ import com.webforj.router.history.Location;
 import com.webforj.router.history.ParametersBag;
 import com.webforj.router.history.SegmentsBag;
 import com.webforj.router.history.event.HistoryStateChangeEvent;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +47,7 @@ import java.util.function.Function;
  * @since 24.12
  */
 public class Router {
+  private static final Logger logger = System.getLogger(Router.class.getName());
   private final RouteRegistry registry;
   private final History history;
   private final RouteRenderer renderer;
@@ -50,6 +57,10 @@ public class Router {
   private final String root;
   private Location lastResolvedLocation;
   private boolean debug = false;
+  private final LocaleObserver frameTitleLocaleObserver = this::handleLocaleChange;
+  private Component annotatedTitleComponent;
+  private String annotatedTitle;
+  private LocaleObserverRegistry localeObserverRegistry;
 
   /**
    * Creates a new {@code Router} instance.
@@ -699,6 +710,11 @@ public class Router {
     removeHistoryStateListener();
     getEventDispatcher().removeAllListeners();
     getHistory().removeAllListeners();
+    annotatedTitleComponent = null;
+    if (localeObserverRegistry != null) {
+      localeObserverRegistry.unregister(frameTitleLocaleObserver);
+      localeObserverRegistry = null;
+    }
   }
 
   /**
@@ -841,10 +857,7 @@ public class Router {
         }
       }
 
-      if (component.getClass().isAnnotationPresent(FrameTitle.class)) {
-        String title = component.getClass().getAnnotation(FrameTitle.class).value();
-        setFrameTitle(component, title);
-      }
+      setAnnotatedFrameTitle(component);
 
       NavigateEvent navigateEvent = new NavigateEvent(context);
       if (options.isFireEvents()) {
@@ -862,6 +875,42 @@ public class Router {
           window.dispatchEvent(navigateEvent);
           """.formatted(new Gson().toJson(context.getLocation().getFullURI())));
     });
+  }
+
+  private void setAnnotatedFrameTitle(Component component) {
+    FrameTitle frameTitle = component.getClass().getAnnotation(FrameTitle.class);
+    if (frameTitle == null) {
+      annotatedTitleComponent = null;
+
+      return;
+    }
+
+    annotatedTitleComponent = component;
+    if (localeObserverRegistry == null) {
+      localeObserverRegistry = LocaleObserverRegistry.getCurrent();
+      localeObserverRegistry.register(frameTitleLocaleObserver);
+    }
+
+    annotatedTitle = findTranslatedTitle(frameTitle.value());
+    setFrameTitle(component, annotatedTitle);
+  }
+
+  private String findTranslatedTitle(String text) {
+    try {
+      return App.getTranslationResolver().find(text, App.getLocale()).orElse(text);
+    } catch (RuntimeException e) {
+      logger.log(Level.WARNING, "Failed to translate the frame title ''{0}''", text, e);
+
+      return text;
+    }
+  }
+
+  private void handleLocaleChange(LocaleEvent event) {
+    Component component = annotatedTitleComponent;
+    if (component != null && component.getWindow() instanceof Frame frame
+        && Objects.equals(frame.getTitle(), annotatedTitle)) {
+      setAnnotatedFrameTitle(component);
+    }
   }
 
   private Component getExitingComponent() {
