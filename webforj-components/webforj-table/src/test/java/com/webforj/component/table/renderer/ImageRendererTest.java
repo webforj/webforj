@@ -1,9 +1,14 @@
 package com.webforj.component.table.renderer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ImageRendererTest {
 
@@ -74,5 +79,81 @@ class ImageRendererTest {
   void shouldBuildAlwaysWithOwnSrc() {
     ImageRenderer<String> r = new ImageRenderer<>("logo.png");
     assertFalse(r.build().contains("cell.value != null"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("createAltWithReservedCharacter")
+  void shouldEscapeReservedCharacterInAlt(String alt, String escapedAlt) {
+    ImageRenderer<String> r = new ImageRenderer<>("logo.png", alt);
+    String expected = """
+        <img
+          src='logo.png' alt='%2$s' style='display:block;vertical-align:middle;max-height:100%%'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        </img>
+        """.formatted(r.getKey(), escapedAlt);
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldKeepTemplateExpressionInSrcUnchanged() {
+    ImageRenderer<String> r = new ImageRenderer<>();
+    r.setSrc("https://example.com/<%- cell.row.getValue('id') %>.png");
+    String expected = """
+        <img
+          src='https://example.com/<%%- cell.row.getValue('id') %%>.png' \
+        style='display:block;vertical-align:middle;max-height:100%%'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        </img>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldKeepDollarTemplateExpressionInAltUnchanged() {
+    ImageRenderer<String> r =
+        new ImageRenderer<>("logo.png", "Tom's ${cell.row.getValue('name')}");
+    String expected = """
+        <img
+          src='logo.png' alt='Tom&apos;s ${cell.row.getValue('name')}' \
+        style='display:block;vertical-align:middle;max-height:100%%'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        </img>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldEscapeTextAroundTemplateExpressionInAlt() {
+    ImageRenderer<String> r = new ImageRenderer<>("logo.png", "O'Brien <%- cell.value %> & Co");
+    String expected = """
+        <img
+          src='logo.png' alt='O&apos;Brien <%%- cell.value %%> &amp; Co' \
+        style='display:block;vertical-align:middle;max-height:100%%'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        </img>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  private static Stream<Arguments> createAltWithReservedCharacter() {
+    return Stream.of(Arguments.of("O'Brien", "O&apos;Brien"),
+        Arguments.of("Say \"hi\"", "Say &quot;hi&quot;"), Arguments.of("a < b", "a &lt; b"),
+        Arguments.of("Tom & Jerry", "Tom &amp; Jerry"));
   }
 }

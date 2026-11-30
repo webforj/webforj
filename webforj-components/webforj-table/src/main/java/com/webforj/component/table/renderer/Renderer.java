@@ -1,6 +1,8 @@
 package com.webforj.component.table.renderer;
 
 import com.google.gson.Gson;
+import com.webforj.component.Theme;
+import com.webforj.component.icons.IconDefinition;
 import com.webforj.component.table.Table;
 import com.webforj.component.table.event.renderer.RendererChangeEvent;
 import com.webforj.dispatcher.EventDispatcher;
@@ -12,7 +14,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.jsoup.nodes.Entities;
 
 /**
  * Represents a renderer for a column based on a lodash template.
@@ -225,6 +230,9 @@ import java.util.stream.Collectors;
  * @since 24.00
  */
 public abstract class Renderer<T> {
+  private static final String RESERVED_CHARACTERS = "'\"<>&\u00A0";
+  private static final Pattern TEMPLATE_EXPRESSION =
+      Pattern.compile("<%.*?%>|\\$\\{.*?\\}", Pattern.DOTALL);
   private final String key = UUID.randomUUID().toString().substring(0, 8);
   private final EventDispatcher eventDispatcher = new EventDispatcher();
   private final Map<String, String> attributes = new HashMap<>();
@@ -397,6 +405,20 @@ public abstract class Renderer<T> {
   public abstract String build();
 
   /**
+   * Converts an icon to the markup of a {@code dwc-icon} element.
+   *
+   * @param icon the icon
+   * @param theme the theme of the icon, or {@code null} for no theme
+   *
+   * @return the markup
+   */
+  static String toIconHtml(IconDefinition<?> icon, Theme theme) {
+    String themeAttr = theme == null ? "" : " theme='" + toAttributeValue(theme) + "'";
+    return "<dwc-icon name='" + toEscapedAttributeValue(icon.getName()) + "' pool='"
+        + toEscapedAttributeValue(icon.getPool()) + "'" + themeAttr + "></dwc-icon>";
+  }
+
+  /**
    * Called when the renderer is attached to a table.
    */
   protected void onAttach() {}
@@ -450,8 +472,48 @@ public abstract class Renderer<T> {
    * @return the attributes string (e.g., {@code "name='value' theme='primary'"})
    */
   protected String getAttributesAsString() {
-    return attributes.entrySet().stream()
-        .map(entry -> String.format("%s='%s'", entry.getKey(), entry.getValue()))
-        .collect(Collectors.joining(" "));
+    return attributes.entrySet().stream().map(entry -> String.format("%s='%s'", entry.getKey(),
+        toEscapedAttributeValue(entry.getValue()))).collect(Collectors.joining(" "));
+  }
+
+  /**
+   * Converts a value to the text written between the quotes of an attribute.
+   *
+   * <p>
+   * Template expressions in the value are kept unchanged. The text around them has its reserved
+   * HTML characters encoded, so it cannot end the attribute.
+   * </p>
+   *
+   * @param value the attribute value
+   *
+   * @return the text to write between the quotes
+   */
+  private static String toEscapedAttributeValue(String value) {
+    String text = String.valueOf(value);
+    if (!hasReservedCharacter(text)) {
+      return text;
+    }
+
+    StringBuilder escaped = new StringBuilder();
+    Matcher expression = TEMPLATE_EXPRESSION.matcher(text);
+    int end = 0;
+    while (expression.find()) {
+      escaped.append(Entities.escape(text.substring(end, expression.start())))
+          .append(expression.group());
+      end = expression.end();
+    }
+
+    return escaped.append(Entities.escape(text.substring(end))).toString();
+  }
+
+  private static boolean hasReservedCharacter(String text) {
+    for (int index = 0; index < text.length(); index++) {
+      char character = text.charAt(index);
+      if (character < ' ' || RESERVED_CHARACTERS.indexOf(character) >= 0) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }

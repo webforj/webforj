@@ -70,9 +70,7 @@ abstract class AbstractActionLinkRenderer<T> extends AbstractElementRenderer<T> 
   @Override
   String buildContent() {
     if (icon != null) {
-      String iconHtml = "<dwc-icon name='" + icon.getName() + "' pool='" + icon.getPool()
-          + "' theme='" + toAttributeValue(iconTheme) + "'></dwc-icon> ";
-      return iconHtml + super.buildContent();
+      return toIconHtml(icon, iconTheme) + " " + super.buildContent();
     }
 
     return super.buildContent();

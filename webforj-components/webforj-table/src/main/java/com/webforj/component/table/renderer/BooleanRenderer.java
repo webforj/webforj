@@ -147,12 +147,7 @@ public class BooleanRenderer<T> extends Renderer<T> {
   }
 
   private static String buildIconHtml(IconDefinition<?> icon) {
-    String themeAttr = "";
-    if (icon instanceof Icon iconInstance && iconInstance.getTheme() != null) {
-      themeAttr = " theme='" + toAttributeValue(iconInstance.getTheme()) + "'";
-    }
-
-    return "<dwc-icon name='" + icon.getName() + "' pool='" + icon.getPool() + "'" + themeAttr
-        + "></dwc-icon>";
+    Theme theme = icon instanceof Icon iconInstance ? iconInstance.getTheme() : null;
+    return toIconHtml(icon, theme);
   }
 }
