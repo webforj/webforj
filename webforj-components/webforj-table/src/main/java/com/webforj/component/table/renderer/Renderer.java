@@ -232,7 +232,7 @@ import org.jsoup.nodes.Entities;
 public abstract class Renderer<T> {
   private static final String RESERVED_CHARACTERS = "'\"<>&\u00A0";
   private static final Pattern TEMPLATE_EXPRESSION =
-      Pattern.compile("<%.*?%>|\\$\\{.*?\\}", Pattern.DOTALL);
+      Pattern.compile("<%.*?%>|\\$\\{[^}]*+\\}", Pattern.DOTALL);
   private final String key = UUID.randomUUID().toString().substring(0, 8);
   private final EventDispatcher eventDispatcher = new EventDispatcher();
   private final Map<String, String> attributes = new HashMap<>();
