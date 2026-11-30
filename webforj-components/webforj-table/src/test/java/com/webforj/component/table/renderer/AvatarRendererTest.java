@@ -1,5 +1,6 @@
 package com.webforj.component.table.renderer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -110,5 +111,22 @@ class AvatarRendererTest {
     String html = r.build();
     assertFalse(html.contains("cell.value != null &&"));
     assertFalse(html.contains("cell.value.trim()"));
+  }
+
+  @Test
+  void shouldPlaceIconBeforeClosingTagWhenAttributeValueEqualsClosingTag() {
+    AvatarRenderer<String> r = new AvatarRenderer<>("</dwc-avatar>");
+    r.setIcon(new TestIconDefinition("user", "tabler"));
+    String expected = """
+        <dwc-avatar
+          initials='<' label='</dwc-avatar>' expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+        \s\s
+        <dwc-icon name='user' pool='tabler'></dwc-icon></dwc-avatar>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
   }
 }
