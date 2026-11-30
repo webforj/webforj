@@ -109,13 +109,11 @@ public class CurrencyRenderer<T> extends Renderer<T> {
 
     String key = "__cfmt_" + getKey();
 
-    String init = "<% if (!window.KEY) {" + " window.KEY = new Intl.NumberFormat('LANG',"
-        + " { style: 'currency', currency: 'CUR' }); } %>";
-    String span = "<span style='display:block;text-align:right;"
-        + "font-variant-numeric:tabular-nums'>" + "<%- window.KEY.format(cell.value) %></span>";
-
-    return toValueTemplate(
-        init.replace("KEY", key).replace("LANG", languageTag).replace("CUR", currencyCode)
-            + span.replace("KEY", key));
+    return toValueTemplate("""
+        <%% if (!window.%1$s) { window.%1$s = new Intl.NumberFormat('%2$s',\
+         { style: 'currency', currency: '%3$s' }); } %%>\
+        <span style='display:block;text-align:right;font-variant-numeric:tabular-nums'>\
+        <%%- window.%1$s.format(cell.value) %%></span>""".formatted(key, languageTag,
+        currencyCode));
   }
 }

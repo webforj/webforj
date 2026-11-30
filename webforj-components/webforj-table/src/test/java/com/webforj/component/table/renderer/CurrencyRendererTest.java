@@ -71,4 +71,25 @@ class CurrencyRendererTest {
     assertTrue(html.startsWith("<% if (cell.value != null && cell.value !== '') { %>"));
     assertTrue(html.endsWith("<% } %>"));
   }
+
+  @Test
+  void shouldKeepLocaleTagThatContainsPlaceholderText() {
+    CurrencyRenderer<String> r =
+        new CurrencyRenderer<>(Locale.forLanguageTag("en-US-CURSIVE"), Currency.getInstance("EUR"));
+
+    assertTrue(r.build().contains(
+        "new Intl.NumberFormat('en-US-CURSIVE', { style: 'currency', currency: 'EUR' })"));
+  }
+
+  @Test
+  void shouldBuildTheWholeTemplate() {
+    CurrencyRenderer<String> r = new CurrencyRenderer<>(Locale.US);
+    String key = "__cfmt_" + r.getKey();
+
+    assertEquals("<% if (cell.value != null && cell.value !== '') { %><% if (!window." + key
+        + ") { window." + key + " = new Intl.NumberFormat('en-US',"
+        + " { style: 'currency', currency: 'USD' }); } %>"
+        + "<span style='display:block;text-align:right;font-variant-numeric:tabular-nums'>"
+        + "<%- window." + key + ".format(cell.value) %></span><% } %>", r.build());
+  }
 }
