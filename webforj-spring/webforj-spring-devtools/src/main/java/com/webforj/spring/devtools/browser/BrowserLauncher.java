@@ -1,6 +1,7 @@
 package com.webforj.spring.devtools.browser;
 
-import java.awt.Desktop;
+import com.webforj.devtools.browser.BrowserOpener;
+import com.webforj.devtools.livereload.LiveReloadLifecycle;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.net.InetAddress;
@@ -11,7 +12,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 
 /**
- * Launches the OS browser when the application starts in development mode.
+ * Opens the application in the browser when it starts in development mode, unless a page of an
+ * earlier run is still open.
  *
  * @author Hyyan Abo Fakher
  * @since 25.03
@@ -26,10 +28,14 @@ public class BrowserLauncher {
    */
   private static final String OPENED_PROPERTY = "webforj.devtools.browser-opened";
   private final Environment environment;
+  private final BrowserOpener opener;
+  private final LiveReloadLifecycle liveReload;
   private Integer serverPort;
 
-  BrowserLauncher(Environment environment) {
+  BrowserLauncher(Environment environment, BrowserOpener opener, LiveReloadLifecycle liveReload) {
     this.environment = environment;
+    this.opener = opener;
+    this.liveReload = liveReload;
   }
 
   /**
@@ -61,18 +67,28 @@ public class BrowserLauncher {
     }
 
     String url = buildUrl();
-
+    URI address;
     try {
-      if (Desktop.isDesktopSupported()) {
-        Desktop desktop = Desktop.getDesktop();
-        if (desktop.isSupported(Desktop.Action.BROWSE)) {
-          desktop.browse(new URI(url));
-          markBrowserAsOpened(url);
-        }
-      }
-    } catch (Exception e) {
-      LOG.log(Level.WARNING, "Could not open browser", e);
+      address = URI.create(url);
+    } catch (IllegalArgumentException e) {
+      LOG.log(Level.WARNING, "Could not open the browser, the address " + url + " is not valid", e);
+
+      return;
     }
+
+    if (liveReload != null && liveReload.hasPage(address)) {
+      LOG.log(Level.INFO, "Reusing the open browser page at: {0}", address);
+      System.setProperty(OPENED_PROPERTY, "true");
+
+      return;
+    }
+
+    markBrowserAsOpened(address.toString());
+    opener.open(address).thenAccept(opened -> {
+      if (!Boolean.TRUE.equals(opened)) {
+        System.clearProperty(OPENED_PROPERTY);
+      }
+    });
   }
 
   String buildUrl() {
@@ -124,6 +140,6 @@ public class BrowserLauncher {
 
   private static void markBrowserAsOpened(String url) {
     System.setProperty(OPENED_PROPERTY, "true");
-    LOG.log(Level.INFO, "Opened browser at: {0}", url);
+    LOG.log(Level.INFO, "Opening the browser at: {0}", url);
   }
 }

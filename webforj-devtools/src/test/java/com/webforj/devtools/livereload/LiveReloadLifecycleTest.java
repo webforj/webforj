@@ -22,6 +22,7 @@ import com.webforj.plugin.foundation.WatchPortFile;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -88,6 +89,21 @@ class LiveReloadLifecycleTest {
       lifecycle.start(options);
 
       assertTrue(lifecycle.isRunning());
+    } finally {
+      lifecycle.stop();
+    }
+  }
+
+  @Test
+  void shouldFindNoPageBeforeStartAndWithoutAnyConnection() throws IOException {
+    LiveReloadLifecycle lifecycle = new LiveReloadLifecycle();
+    URI address = URI.create("http://localhost:8080");
+    boolean beforeStart = lifecycle.hasPage(address);
+    try {
+      lifecycle.start(new LiveReloadOptions().setEnabled(true).setWebsocketPort(freePort()));
+
+      assertFalse(beforeStart);
+      assertFalse(lifecycle.hasPage(address));
     } finally {
       lifecycle.stop();
     }

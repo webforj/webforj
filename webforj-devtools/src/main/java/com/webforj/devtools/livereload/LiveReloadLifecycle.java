@@ -4,6 +4,7 @@ import com.webforj.devtools.livereload.receiver.HotswapAgentReceiver;
 import com.webforj.devtools.livereload.receiver.JrebelReceiver;
 import com.webforj.devtools.livereload.receiver.LiveReloadReceiver;
 import com.webforj.devtools.livereload.receiver.WatchReceiver;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -180,6 +181,17 @@ public final class LiveReloadLifecycle {
     if (server != null) {
       server.sendResourceUpdateMessage(resourceType, path, null);
     }
+  }
+
+  /**
+   * Checks whether a page of the given address is connected to the reload server.
+   *
+   * @param address the address of the application
+   *
+   * @return true when the reload server runs and holds a page served from the port of the address
+   */
+  public synchronized boolean hasPage(URI address) {
+    return server != null && server.hasPage(address);
   }
 
   /**
