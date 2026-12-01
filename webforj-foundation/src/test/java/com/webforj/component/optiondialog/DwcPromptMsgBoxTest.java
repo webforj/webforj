@@ -47,7 +47,7 @@ class DwcPromptMsgBoxTest {
     assertEquals(ButtonTheme.WARNING,
         DwcPromptMsgBox.detectButtonThemeFromDialogTheme(Theme.WARNING));
     assertEquals(ButtonTheme.GRAY, DwcPromptMsgBox.detectButtonThemeFromDialogTheme(Theme.GRAY));
-    assertEquals(ButtonTheme.DEFAULT,
+    assertEquals(ButtonTheme.PRIMARY,
         DwcPromptMsgBox.detectButtonThemeFromDialogTheme(Theme.DEFAULT));
   }
 

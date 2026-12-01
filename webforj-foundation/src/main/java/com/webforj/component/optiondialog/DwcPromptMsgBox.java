@@ -151,7 +151,7 @@ public class DwcPromptMsgBox<T extends DwcThemedOptionDialog<T>> extends DwcThem
    * @return The corresponding button theme.
    */
   static ButtonTheme detectButtonThemeFromDialogTheme(Theme theme) {
-    ButtonTheme buttonTheme = ButtonTheme.DEFAULT;
+    ButtonTheme buttonTheme = ButtonTheme.PRIMARY;
     switch (theme) {
       case DANGER:
         buttonTheme = ButtonTheme.DANGER;
