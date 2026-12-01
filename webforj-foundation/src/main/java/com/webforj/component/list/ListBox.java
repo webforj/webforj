@@ -8,18 +8,24 @@ import com.webforj.bridge.ComponentAccessor;
 import com.webforj.bridge.WindowAccessor;
 import com.webforj.component.list.event.ListSelectEvent;
 import com.webforj.component.window.Window;
+import com.webforj.data.BeanIntrospection;
 import com.webforj.data.binding.Binding;
 import com.webforj.data.binding.BindingContext;
 import com.webforj.data.binding.concern.BindAware;
 import com.webforj.data.event.ValueChangeEvent;
+import com.webforj.data.transformation.transformer.Transformer;
 import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.exceptions.WebforjRuntimeException;
 import com.webforj.utilities.BBjFunctionalityHelper;
+import java.beans.IntrospectionException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -426,13 +432,25 @@ public final class ListBox extends DwcList<ListBox, List<Object>>
 
   /**
    * {@inheritDoc}
+   *
+   * <p>
+   * A property of a set type receives the selected keys as a set, and a property with no value is
+   * read as no selection.
+   * </p>
    */
   @Override
   public <B> void onBind(BindingContext<B> context, Class<B> beanClass, String propertyName) {
-    Binding<ListBox, List<Object>, B, List<String>> binding =
-        (Binding<ListBox, List<Object>, B, List<String>>) context.getBinding(propertyName);
+    Binding<ListBox, List<Object>, B, Collection<Object>> binding =
+        (Binding<ListBox, List<Object>, B, Collection<Object>>) context.getBinding(propertyName);
 
-    if (!binding.getTransformer().isPresent()) {
+    if (binding.getTransformer().isPresent()) {
+      return;
+    }
+
+    if (isSetProperty(beanClass, propertyName)) {
+      binding.setTransformer(Transformer.of(LinkedHashSet::new,
+          value -> value == null ? null : new ArrayList<>(value)));
+    } else {
       binding.setTransformer(new TypeTransformer<>());
     }
   }
@@ -467,6 +485,16 @@ public final class ListBox extends DwcList<ListBox, List<Object>>
 
     if (!getInternalSelectedList().isEmpty()) {
       select(getInternalSelectedList().toArray(new ListItem[0]));
+    }
+  }
+
+  private static boolean isSetProperty(Class<?> beanClass, String propertyName) {
+    try {
+      Class<?> type = BeanIntrospection.of(beanClass).getProperty(propertyName).getPropertyType();
+
+      return Set.class.isAssignableFrom(type) && type.isAssignableFrom(LinkedHashSet.class);
+    } catch (IntrospectionException e) {
+      return false;
     }
   }
 

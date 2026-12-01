@@ -16,9 +16,13 @@ import com.basis.startup.type.BBjException;
 import com.basis.startup.type.BBjVector;
 import com.webforj.component.ReflectionUtils;
 import com.webforj.component.list.MultipleSelectableList.SelectionMode;
+import com.webforj.data.binding.BindingContext;
+import com.webforj.data.transformation.transformer.Transformer;
 import com.webforj.exceptions.WebforjRuntimeException;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -468,6 +472,94 @@ class ListBoxTest {
       component.onAttach();
 
       verify(control, times(1)).setMultipleSelection(true);
+    }
+  }
+
+  @Nested
+  class BindingApi {
+
+    @Test
+    void shouldBindSetPropertyToTheSelectedKeys() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.setSelectionMode(SelectionMode.MULTIPLE);
+      component.add("admin", "Admin");
+      component.add("editor", "Editor");
+      component.add("viewer", "Viewer");
+      BindingContext<Account> context = new BindingContext<>(Account.class);
+      context.bind(component, "roles").add();
+      Account account = new Account();
+      account.setRoles(Set.of("admin"));
+
+      context.read(account);
+      List<Object> readKeys = component.getSelectedKeys();
+      component.selectKey("viewer");
+      context.write(account);
+
+      assertEquals(List.of("admin"), readKeys);
+      assertEquals(new LinkedHashSet<>(List.of("admin", "viewer")), account.getRoles());
+    }
+
+    @Test
+    void shouldReadNoSetAsNothingSelected() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.add("admin", "Admin");
+      BindingContext<Account> context = new BindingContext<>(Account.class);
+      context.bind(component, "roles").add();
+      component.selectKey("admin");
+
+      context.read(new Account());
+
+      assertEquals(List.of(), component.getSelectedKeys());
+    }
+
+    @Test
+    void shouldKeepTransformerOfTheBinding() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.add("admin", "Admin");
+      BindingContext<Account> context = new BindingContext<>(Account.class);
+      context.bind(component, "roles", Set.class)
+          .useTransformer(Transformer.of(keys -> Set.of("custom"), roles -> List.of("admin")))
+          .add();
+      Account account = new Account();
+
+      context.write(account);
+
+      assertEquals(Set.of("custom"), account.getRoles());
+    }
+
+    @Test
+    void shouldBindListPropertyToTheSelectedKeys() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.add("admin", "Admin");
+      BindingContext<Account> context = new BindingContext<>(Account.class);
+      context.bind(component, "groups").add();
+      Account account = new Account();
+
+      component.selectKey("admin");
+      context.write(account);
+
+      assertEquals(List.of("admin"), account.getGroups());
+    }
+  }
+
+  public static class Account {
+    private Set<String> roles;
+    private List<String> groups;
+
+    public Set<String> getRoles() {
+      return roles;
+    }
+
+    public void setRoles(Set<String> roles) {
+      this.roles = roles;
+    }
+
+    public List<String> getGroups() {
+      return groups;
+    }
+
+    public void setGroups(List<String> groups) {
+      this.groups = groups;
     }
   }
 }
