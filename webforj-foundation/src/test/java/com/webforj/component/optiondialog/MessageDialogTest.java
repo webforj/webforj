@@ -60,7 +60,7 @@ class MessageDialogTest {
       assertEquals("Okay", dialog.getButtonText());
       assertEquals(MessageType.PLAIN, dialog.getMessageType());
       assertEquals(Theme.DEFAULT, dialog.getTheme());
-      assertEquals(ButtonTheme.DEFAULT, dialog.getButtonTheme());
+      assertEquals(ButtonTheme.PRIMARY, dialog.getButtonTheme());
     }
 
     @Test
@@ -84,7 +84,7 @@ class MessageDialogTest {
       assertEquals(MessageDialog.DEFAULT_BUTTON_TEXT, dialog.getButtonText());
       assertEquals(MessageType.PLAIN, dialog.getMessageType());
       assertEquals(Theme.DEFAULT, dialog.getTheme());
-      assertEquals(ButtonTheme.DEFAULT, dialog.getButtonTheme());
+      assertEquals(ButtonTheme.PRIMARY, dialog.getButtonTheme());
     }
 
     @Test
@@ -97,7 +97,7 @@ class MessageDialogTest {
       assertEquals(MessageDialog.DEFAULT_BUTTON_TEXT, dialog.getButtonText());
       assertEquals(MessageType.PLAIN, dialog.getMessageType());
       assertEquals(Theme.DEFAULT, dialog.getTheme());
-      assertEquals(ButtonTheme.DEFAULT, dialog.getButtonTheme());
+      assertEquals(ButtonTheme.PRIMARY, dialog.getButtonTheme());
     }
 
     @Test
@@ -109,7 +109,7 @@ class MessageDialogTest {
       assertEquals(MessageDialog.DEFAULT_BUTTON_TEXT, dialog.getButtonText());
       assertEquals(MessageType.PLAIN, dialog.getMessageType());
       assertEquals(Theme.DEFAULT, dialog.getTheme());
-      assertEquals(ButtonTheme.DEFAULT, dialog.getButtonTheme());
+      assertEquals(ButtonTheme.PRIMARY, dialog.getButtonTheme());
     }
   }
 
@@ -124,7 +124,7 @@ class MessageDialogTest {
     assertEquals(ButtonTheme.WARNING,
         MessageDialog.detectButtonThemeFromDialogTheme(Theme.WARNING));
     assertEquals(ButtonTheme.GRAY, MessageDialog.detectButtonThemeFromDialogTheme(Theme.GRAY));
-    assertEquals(ButtonTheme.DEFAULT,
+    assertEquals(ButtonTheme.PRIMARY,
         MessageDialog.detectButtonThemeFromDialogTheme(Theme.DEFAULT));
   }
 

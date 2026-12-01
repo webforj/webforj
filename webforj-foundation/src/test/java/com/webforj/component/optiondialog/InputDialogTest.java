@@ -210,4 +210,11 @@ class InputDialogTest {
     assertEquals("\"danger\"", component.getAttributes().get("button-0-theme"));
     assertEquals("\"success\"", component.getAttributes().get("button-1-theme"));
   }
+
+  @Test
+  void shouldMakeTheFirstButtonPrimaryWhenTheDialogHasNoTheme() {
+    InputDialog dialog = new InputDialog("message");
+
+    assertEquals("\"primary\"", dialog.getAttributes().get("button-0-theme"));
+  }
 }
