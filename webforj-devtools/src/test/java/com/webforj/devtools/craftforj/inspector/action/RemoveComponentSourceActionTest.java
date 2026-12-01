@@ -111,6 +111,45 @@ class RemoveComponentSourceActionTest {
   }
 
   @Test
+  @DisplayName("should remove the prefix and the suffix of a component with it")
+  void shouldRemovePrefixAndSuffixWithComponent() throws IOException {
+    Path file = fixture.addSource("app.View", """
+        package app;
+
+        import com.webforj.component.button.Button;
+        import com.webforj.component.icons.Icon;
+        import com.webforj.component.icons.TablerIcon;
+        import com.webforj.component.layout.flexlayout.FlexLayout;
+
+        public class View {
+          public View(FlexLayout layout) {
+            Button save = new Button("Save");
+            Icon star = TablerIcon.create("star");
+            save.setPrefixComponent(star);
+            Icon arrow = TablerIcon.create("arrow-right");
+            save.setSuffixComponent(arrow);
+            layout.add(save);
+          }
+        }
+        """);
+    run();
+
+    Response response = remove(findButton("Save"));
+
+    assertRemoved(response, file);
+    assertEquals("""
+        package app;
+
+        import com.webforj.component.layout.flexlayout.FlexLayout;
+
+        public class View {
+          public View(FlexLayout layout) {
+          }
+        }
+        """, Files.readString(file));
+  }
+
+  @Test
   @DisplayName("should remove the selected component after the lines of the file moved")
   void shouldRemoveAfterLinesMoved() throws IOException {
     String source = """
