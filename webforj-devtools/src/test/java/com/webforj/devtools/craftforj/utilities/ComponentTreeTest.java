@@ -11,6 +11,7 @@ import com.webforj.App;
 import com.webforj.component.Component;
 import com.webforj.component.Composite;
 import com.webforj.component.button.Button;
+import com.webforj.component.icons.Icon;
 import com.webforj.component.layout.flexlayout.FlexLayout;
 import com.webforj.component.window.Frame;
 import java.util.List;
@@ -47,6 +48,22 @@ class ComponentTreeTest {
     assertSame(save, below.get(3));
     assertSame(card, below.get(4));
     assertSame(card.action, below.get(7));
+  }
+
+  @Test
+  @DisplayName("should find the prefix and the suffix a component was given")
+  void shouldFindPrefixAndSuffix() {
+    Icon star = new Icon("star", "tabler");
+    Icon arrow = new Icon("arrow-right", "tabler");
+    Button save = new Button("Save");
+    save.setPrefixComponent(star);
+    save.setSuffixComponent(arrow);
+    FlexLayout layout = new FlexLayout(save);
+
+    List<Component> below = ComponentTree.findBelow(layout);
+
+    assertTrue(below.indexOf(save) < below.indexOf(star));
+    assertTrue(below.indexOf(star) < below.indexOf(arrow));
   }
 
   @Test

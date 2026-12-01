@@ -6,6 +6,8 @@ import com.webforj.component.ComponentUtil;
 import com.webforj.component.Composite;
 import com.webforj.component.window.Frame;
 import com.webforj.concern.HasComponents;
+import com.webforj.concern.HasPrefix;
+import com.webforj.concern.HasSuffix;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -68,6 +70,12 @@ public final class ComponentTree {
       for (Component child : container.getComponents()) {
         collect(child, seen, found);
       }
+    }
+    if (component instanceof HasPrefix<?> prefixed) {
+      collect(prefixed.getPrefixComponent(), seen, found);
+    }
+    if (component instanceof HasSuffix<?> suffixed) {
+      collect(suffixed.getSuffixComponent(), seen, found);
     }
   }
 
