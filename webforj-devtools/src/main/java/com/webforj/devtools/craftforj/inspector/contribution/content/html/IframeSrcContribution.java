@@ -26,4 +26,12 @@ public class IframeSrcContribution extends ConcernContribution<Iframe> {
     setSetter((c, v) -> c.setSrc(v != null ? v.toString() : ""));
   }
 
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public String getSourceMethodName(String propertyName) {
+    return "setSrc";
+  }
+
 }
