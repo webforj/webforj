@@ -490,7 +490,13 @@ public final class ListBox extends DwcList<ListBox, List<Object>>
 
   private static boolean isSetProperty(Class<?> beanClass, String propertyName) {
     try {
-      Class<?> type = BeanIntrospection.of(beanClass).getProperty(propertyName).getPropertyType();
+      BeanIntrospection.Property property =
+          BeanIntrospection.of(beanClass).getProperty(propertyName);
+      if (property == null) {
+        return false;
+      }
+
+      Class<?> type = property.getPropertyType();
 
       return Set.class.isAssignableFrom(type) && type.isAssignableFrom(LinkedHashSet.class);
     } catch (IntrospectionException e) {
