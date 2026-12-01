@@ -10,7 +10,11 @@ import com.webforj.devtools.livereload.message.HelloMessage;
 import com.webforj.devtools.livereload.message.ReloadMessage;
 import com.webforj.devtools.livereload.message.ResourceUpdateMessage;
 import com.webforj.devtools.livereload.message.RestartingMessage;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,6 +47,7 @@ public class LiveReloadServer extends WebSocketServer {
   static final String HOTSWAP_LEVEL_PROPERTY = "webforj.hotswap.level";
 
   private final Set<WebSocket> connections = ConcurrentHashMap.newKeySet();
+  private final Set<Integer> pagePorts = ConcurrentHashMap.newKeySet();
   private final Map<String, ResourceUpdateMessage> lastResourceUpdates = new ConcurrentHashMap<>();
   private final Map<String, Long> lastClassUpdates = new ConcurrentHashMap<>();
   private final Gson gson = new Gson();
@@ -92,6 +97,11 @@ public class LiveReloadServer extends WebSocketServer {
    */
   @Override
   public void onOpen(WebSocket conn, ClientHandshake handshake) {
+    int pagePort = findPort(toUri(handshake.getFieldValue("Origin")));
+    if (pagePort != -1 && isLocal(conn.getRemoteSocketAddress())) {
+      pagePorts.add(pagePort);
+    }
+
     connections.add(conn);
     logger.log(System.Logger.Level.DEBUG,
         "webforJ livereload client connected. Total connections: " + connections.size());
@@ -149,6 +159,24 @@ public class LiveReloadServer extends WebSocketServer {
   public void onStart() {
     started = true;
     logger.log(System.Logger.Level.INFO, "webforJ livereload server started on port " + getPort());
+  }
+
+  /**
+   * Checks whether a page of the given address connected since this server started.
+   *
+   * <p>
+   * A page counts when it was served from the port of the address and its browser runs on this
+   * machine. The host is not compared, because one application answers under several host names. A
+   * page that connected and is between two page loads right now still counts, because it comes back
+   * by itself.
+   * </p>
+   *
+   * @param address the address of the application
+   *
+   * @return true when a page of this machine, served from the port of the address, connected
+   */
+  public boolean hasPage(URI address) {
+    return pagePorts.contains(findPort(address));
   }
 
   /**
@@ -340,6 +368,47 @@ public class LiveReloadServer extends WebSocketServer {
         }
       }
     }
+  }
+
+  private static boolean isLocal(InetSocketAddress remote) {
+    if (remote == null || remote.getAddress() == null) {
+      return false;
+    }
+
+    InetAddress address = remote.getAddress();
+    try {
+      return address.isLoopbackAddress() || NetworkInterface.getByInetAddress(address) != null;
+    } catch (SocketException e) {
+      return false;
+    }
+  }
+
+  private static URI toUri(String origin) {
+    if (origin == null) {
+      return null;
+    }
+
+    try {
+      return URI.create(origin);
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+  }
+
+  private static int findPort(URI address) {
+    if (address == null) {
+      return -1;
+    }
+
+    if (address.getPort() != -1) {
+      return address.getPort();
+    }
+
+    if ("https".equalsIgnoreCase(address.getScheme())) {
+      return 443;
+    }
+
+    return "http".equalsIgnoreCase(address.getScheme()) ? 80 : -1;
   }
 
   /**

@@ -19,13 +19,18 @@ import com.webforj.devtools.livereload.message.HeartbeatAckMessage;
 import com.webforj.devtools.livereload.message.ReloadMessage;
 import com.webforj.devtools.livereload.message.RestartingMessage;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.URI;
 import java.util.Set;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class LiveReloadServerTest {
 
@@ -40,6 +45,8 @@ class LiveReloadServerTest {
     mockConnection = mock(WebSocket.class);
     mockHandshake = mock(ClientHandshake.class);
     when(mockConnection.isOpen()).thenReturn(true);
+    when(mockConnection.getRemoteSocketAddress())
+        .thenReturn(new InetSocketAddress(InetAddress.getLoopbackAddress(), 50000));
   }
 
   @AfterEach
@@ -69,6 +76,49 @@ class LiveReloadServerTest {
 
     assertEquals(1, server.getConnectionCount());
     verify(mockConnection).send(gson.toJson(new ConnectedMessage()));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"http://localhost:8080, http://localhost:8080/app, true",
+      "http://127.0.0.1:8080, http://localhost:8080, true",
+      "http://localhost:9090, http://localhost:8080, false",
+      "http://localhost, http://localhost:80, true", "https://app.test, https://app.test:443, true",
+      "'', http://localhost:8080, false", "not an origin, http://localhost:8080, false",
+      "null, http://localhost:80, false"})
+  void shouldFindThePageServedFromThePortOfTheAddress(String origin, String address,
+      boolean expected) {
+    when(mockHandshake.getFieldValue("Origin")).thenReturn(origin);
+    server.onOpen(mockConnection, mockHandshake);
+
+    assertEquals(expected, server.hasPage(URI.create(address)));
+  }
+
+  @Test
+  void shouldNotCountThePageOfAnotherMachine() throws IOException {
+    when(mockHandshake.getFieldValue("Origin")).thenReturn("http://192.0.2.10:8080");
+    when(mockConnection.getRemoteSocketAddress()).thenReturn(
+        new InetSocketAddress(InetAddress.getByAddress(new byte[] {(byte) 192, 0, 2, 77}), 50000));
+    server.onOpen(mockConnection, mockHandshake);
+
+    assertFalse(server.hasPage(URI.create("http://localhost:8080")));
+  }
+
+  @Test
+  void shouldStillFindThePageThatIsBetweenTwoPageLoads() {
+    when(mockHandshake.getFieldValue("Origin")).thenReturn("http://localhost:8080");
+    server.onOpen(mockConnection, mockHandshake);
+    server.onClose(mockConnection, 1001, "reload", true);
+
+    assertTrue(server.hasPage(URI.create("http://localhost:8080")));
+  }
+
+  @Test
+  void shouldFindNoPageWithoutAnyConnectionOrOrigin() {
+    boolean beforeAnyConnection = server.hasPage(URI.create("http://localhost:8080"));
+    server.onOpen(mockConnection, mockHandshake);
+
+    assertFalse(beforeAnyConnection);
+    assertFalse(server.hasPage(URI.create("http://localhost:8080")));
   }
 
   @Test

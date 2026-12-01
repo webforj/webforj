@@ -4,6 +4,7 @@ import com.webforj.devtools.livereload.LiveReloadLifecycle;
 import com.webforj.devtools.livereload.LiveReloadOptions;
 import com.webforj.spring.SpringConfigurationProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,7 @@ public class LiveReloadSocketConfiguration {
    * @return the live reload lifecycle
    */
   @Bean(destroyMethod = "stop")
+  @ConditionalOnMissingBean
   LiveReloadLifecycle liveReloadLifecycle() {
     return new LiveReloadLifecycle();
   }
@@ -75,8 +77,7 @@ public class LiveReloadSocketConfiguration {
     return new LiveReloadResourceChangeListener(lifecycle);
   }
 
-  private static LiveReloadOptions readOptions(
-      SpringConfigurationProperties.LiveReload livereload) {
+  static LiveReloadOptions readOptions(SpringConfigurationProperties.LiveReload livereload) {
     LiveReloadOptions options = new LiveReloadOptions().setEnabled(true);
     if (livereload.getWebsocketPort() != null) {
       options.setWebsocketPort(livereload.getWebsocketPort());
