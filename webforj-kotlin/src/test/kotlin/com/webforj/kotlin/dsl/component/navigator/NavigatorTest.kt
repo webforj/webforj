@@ -54,7 +54,7 @@ class NavigatorTest {
   }
 
   @ParameterizedTest(
-    name = "Create Navigator with repository, text = {0}, layout = {1} and pageSize = {2}"
+    name = "Create Navigator with repository, text = {0}, layout = {1} and pageSize = {2}",
   )
   @MethodSource("provideNavigatorsWithTextLayoutPageSizeAndRepository")
   fun shouldCreateNavigatorWithRepositoryTextLayoutAndPageSize(
@@ -73,7 +73,7 @@ class NavigatorTest {
   }
 
   @ParameterizedTest(
-    name = "Create Navigator with repository, text = {0}, layout = {1} and pageSize = {2}"
+    name = "Create Navigator with repository, text = {0}, layout = {1} and pageSize = {2}",
   )
   @MethodSource("provideNavigatorsWithTextLayoutPageSizeAndRepository")
   fun shouldCreateNavigatorWithRepositoryTextLayoutPageSizeAndBlock(
@@ -97,7 +97,7 @@ class NavigatorTest {
   }
 
   @ParameterizedTest(
-    name = "Create Navigator with totalItems, text = {0}, layout = {1} and pageSize = {2}"
+    name = "Create Navigator with totalItems, text = {0}, layout = {1} and pageSize = {2}",
   )
   @MethodSource("provideNavigatorsWithTextLayoutPageSizeAndTotalItems")
   fun shouldCreateNavigatorWithTotalItemsTextLayoutAndPageSize(
@@ -116,7 +116,7 @@ class NavigatorTest {
   }
 
   @ParameterizedTest(
-    name = "Create Navigator with totalItems, text = {0}, layout = {1} and pageSize = {2}"
+    name = "Create Navigator with totalItems, text = {0}, layout = {1} and pageSize = {2}",
   )
   @MethodSource("provideNavigatorsWithTextLayoutPageSizeAndTotalItems")
   fun shouldCreateNavigatorWithTotalItesmTextLayoutPageSizeAndBlock(

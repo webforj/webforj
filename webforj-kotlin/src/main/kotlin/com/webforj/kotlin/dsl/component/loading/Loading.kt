@@ -50,5 +50,5 @@ fun @WebforjDsl HasComponents.loading(
  * @see DwcSpinner
  */
 fun @WebforjDsl Loading.spinner(
-  block: @WebforjDsl DwcSpinner<LoadingSpinner>.() -> Unit
+  block: @WebforjDsl DwcSpinner<LoadingSpinner>.() -> Unit,
 ): LoadingSpinner = spinner.apply(block) as LoadingSpinner

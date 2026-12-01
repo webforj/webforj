@@ -45,7 +45,7 @@ class Toast {
   }
 
   @ParameterizedTest(
-    name = "Creates a Toast with text ({0}), duration ({1}), theme ({2}) and placement ({3})."
+    name = "Creates a Toast with text ({0}), duration ({1}), theme ({2}) and placement ({3}).",
   )
   @MethodSource("provideToasts")
   fun shouldCreateToastWithoutBlock(
@@ -64,7 +64,7 @@ class Toast {
 
   @ParameterizedTest(
     name =
-      "Creates a Toast with block, text ({0}), duration ({1}), theme ({2}) and placement ({3})."
+      "Creates a Toast with block, text ({0}), duration ({1}), theme ({2}) and placement ({3}).",
   )
   @MethodSource("provideToasts")
   fun shouldCreateToastWithBlock(

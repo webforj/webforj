@@ -36,7 +36,7 @@ class RadioButtonGroupTest {
                     this.activation = activation
                   },
                 )
-                  as Array<Any>
+                  as Array<Any>,
               )
             }
           }
@@ -67,7 +67,7 @@ class RadioButtonGroupTest {
                     this.activation = activation
                   },
                 )
-                  as Array<Any>
+                  as Array<Any>,
               )
             }
           }
@@ -98,7 +98,7 @@ class RadioButtonGroupTest {
                     this.activation = activation
                   },
                 )
-                  as Array<Any>
+                  as Array<Any>,
               )
             }
           }
@@ -129,7 +129,7 @@ class RadioButtonGroupTest {
                     this.activation = activation
                   },
                 )
-                  as Array<Any>
+                  as Array<Any>,
               )
             }
           }
@@ -178,7 +178,7 @@ class RadioButtonGroupTest {
   }
 
   @ParameterizedTest(
-    name = "Create RadioButton with text={0}, checked={1}, name={2} and activation={3}."
+    name = "Create RadioButton with text={0}, checked={1}, name={2} and activation={3}.",
   )
   @MethodSource("provideHasComponentsRadioButton")
   fun shouldCreateRadioButtonByHasComponents(
@@ -197,7 +197,7 @@ class RadioButtonGroupTest {
   }
 
   @ParameterizedTest(
-    name = "Create Switch with text={0}, checked={1}, name={2} and activation={3}."
+    name = "Create Switch with text={0}, checked={1}, name={2} and activation={3}.",
   )
   @MethodSource("provideHasComponentsSwitch")
   fun shouldCreateSwitchByHasComponents(
@@ -216,7 +216,7 @@ class RadioButtonGroupTest {
   }
 
   @ParameterizedTest(
-    name = "Create RadioButton with text={0}, checked={1}, name={2} and activation={3}."
+    name = "Create RadioButton with text={0}, checked={1}, name={2} and activation={3}.",
   )
   @MethodSource("provideGroupRadioButton")
   fun shouldCreateRadioButtonByRadioButtonGroup(
@@ -235,7 +235,7 @@ class RadioButtonGroupTest {
   }
 
   @ParameterizedTest(
-    name = "Create Switch with text={0}, checked={1}, name={2} and activation={3}."
+    name = "Create Switch with text={0}, checked={1}, name={2} and activation={3}.",
   )
   @MethodSource("provideGroupSwitch")
   fun shouldCreateSwitchByRadioButtonGroup(

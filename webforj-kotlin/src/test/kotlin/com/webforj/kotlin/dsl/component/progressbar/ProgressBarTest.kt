@@ -37,7 +37,7 @@ class ProgressBarTest {
   }
 
   @ParameterizedTest(
-    name = "Create ProgressBar with value={0}, min={1}, max={2}, orientation={3}, text={4}."
+    name = "Create ProgressBar with value={0}, min={1}, max={2}, orientation={3}, text={4}.",
   )
   @MethodSource("provideProgressBar")
   fun shouldCreateProgressBar(

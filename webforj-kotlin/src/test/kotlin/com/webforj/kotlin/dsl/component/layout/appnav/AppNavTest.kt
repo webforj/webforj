@@ -64,7 +64,7 @@ class AppNavTest {
         mapOf(
           "id" to "123",
           "action" to "edit",
-        )
+        ),
       )
     val appNav = root.appNav {
       val item = appNavItem("Edit", "/edit/123", routeParameters = parameters)

@@ -236,5 +236,5 @@ fun @WebforjDsl Login.loginI18n(block: @WebforjDsl LoginI18n.() -> Unit): LoginI
  * @see LoginErrorI18n
  */
 fun @WebforjDsl LoginI18n.loginErrorI18n(
-  block: @WebforjDsl LoginErrorI18n.() -> Unit
+  block: @WebforjDsl LoginErrorI18n.() -> Unit,
 ): LoginErrorI18n = error.apply(block)
