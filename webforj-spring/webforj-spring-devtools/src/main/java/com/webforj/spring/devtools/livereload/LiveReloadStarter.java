@@ -37,9 +37,8 @@ public final class LiveReloadStarter implements SpringApplicationRunListener {
    * Creates the starter of the given application run.
    *
    * @param application the application that runs
-   * @param args the arguments of the run
    */
-  public LiveReloadStarter(SpringApplication application, String[] args) {
+  public LiveReloadStarter(SpringApplication application) {
     this.application = application;
   }
 

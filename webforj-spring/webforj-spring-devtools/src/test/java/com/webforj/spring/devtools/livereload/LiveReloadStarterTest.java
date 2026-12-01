@@ -20,7 +20,7 @@ class LiveReloadStarterTest {
     try (GenericApplicationContext context =
         createContext(Map.of("webforj.devtools.livereload.enabled", "true",
             "webforj.devtools.livereload.websocket-port", String.valueOf(findFreePort())))) {
-      new LiveReloadStarter(new SpringApplication(), new String[0]).contextPrepared(context);
+      new LiveReloadStarter(new SpringApplication()).contextPrepared(context);
 
       LiveReloadLifecycle lifecycle =
           (LiveReloadLifecycle) context.getBeanFactory().getSingleton("liveReloadLifecycle");
@@ -36,7 +36,7 @@ class LiveReloadStarterTest {
   void shouldStopTheLiveReloadWhenTheContextCloses() throws IOException {
     GenericApplicationContext context = createContext(Map.of("webforj.devtools.livereload.enabled",
         "true", "webforj.devtools.livereload.websocket-port", String.valueOf(findFreePort())));
-    new LiveReloadStarter(new SpringApplication(), new String[0]).contextPrepared(context);
+    new LiveReloadStarter(new SpringApplication()).contextPrepared(context);
     LiveReloadLifecycle lifecycle =
         (LiveReloadLifecycle) context.getBeanFactory().getSingleton("liveReloadLifecycle");
     try {
@@ -54,7 +54,7 @@ class LiveReloadStarterTest {
     try (GenericApplicationContext context =
         createContext(Map.of("webforj.devtools.livereload.enabled", "true",
             "webforj.devtools.livereload.websocket-port", String.valueOf(findFreePort())))) {
-      LiveReloadStarter starter = new LiveReloadStarter(new SpringApplication(), new String[0]);
+      LiveReloadStarter starter = new LiveReloadStarter(new SpringApplication());
       starter.contextPrepared(context);
       LiveReloadLifecycle lifecycle =
           (LiveReloadLifecycle) context.getBeanFactory().getSingleton("liveReloadLifecycle");
@@ -76,7 +76,7 @@ class LiveReloadStarterTest {
                 "webforj.devtools.livereload.websocket-port", String.valueOf(findFreePort())))) {
       context.setParent(parent);
 
-      new LiveReloadStarter(new SpringApplication(), new String[0]).contextPrepared(context);
+      new LiveReloadStarter(new SpringApplication()).contextPrepared(context);
 
       assertFalse(context.getBeanFactory().containsSingleton("liveReloadLifecycle"));
     }
@@ -88,7 +88,7 @@ class LiveReloadStarterTest {
         createContext(Map.of("webforj.devtools.livereload.enabled", "true",
             "webforj.devtools.livereload.websocket-port", String.valueOf(findFreePort()),
             "spring.autoconfigure.exclude", LiveReloadSocketConfiguration.class.getName()))) {
-      new LiveReloadStarter(new SpringApplication(), new String[0]).contextPrepared(context);
+      new LiveReloadStarter(new SpringApplication()).contextPrepared(context);
 
       assertFalse(context.getBeanFactory().containsSingleton("liveReloadLifecycle"));
     }
@@ -99,7 +99,7 @@ class LiveReloadStarterTest {
     try (GenericApplicationContext context =
         createContext(Map.of("webforj.devtools.livereload.enabled", "true",
             "webforj.devtools.livereload.websocket-port", String.valueOf(findFreePort())))) {
-      new LiveReloadStarter(new SpringApplication(ExcludingApplication.class), new String[0])
+      new LiveReloadStarter(new SpringApplication(ExcludingApplication.class))
           .contextPrepared(context);
 
       assertFalse(context.getBeanFactory().containsSingleton("liveReloadLifecycle"));
@@ -109,7 +109,7 @@ class LiveReloadStarterTest {
   @Test
   void shouldNotStartTheLiveReloadWhenItIsNotEnabled() {
     try (GenericApplicationContext context = createContext(Map.of())) {
-      new LiveReloadStarter(new SpringApplication(), new String[0]).contextPrepared(context);
+      new LiveReloadStarter(new SpringApplication()).contextPrepared(context);
 
       assertFalse(context.getBeanFactory().containsSingleton("liveReloadLifecycle"));
     }
