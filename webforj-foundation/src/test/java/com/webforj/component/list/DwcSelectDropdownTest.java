@@ -2,6 +2,7 @@ package com.webforj.component.list;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -20,6 +21,8 @@ import com.webforj.component.ReflectionUtils;
 import com.webforj.component.list.event.ListClickEvent;
 import com.webforj.component.list.event.ListCloseEvent;
 import com.webforj.component.list.event.ListOpenEvent;
+import com.webforj.data.binding.BindingContext;
+import com.webforj.data.transformation.transformer.Transformer;
 import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.exceptions.WebforjRuntimeException;
@@ -295,6 +298,127 @@ class DwcSelectDropdownTest {
       Component suffixComponent = mock(Component.class);
       component.setSuffixComponent(suffixComponent);
       assertEquals(suffixComponent, component.getSuffixComponent());
+    }
+  }
+
+  @Nested
+  class BindingApi {
+
+    @Test
+    void shouldWriteNoValueForBlankKeyOfAnotherType() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      Member ada = new Member();
+      component.add("", "");
+      component.add(ada, "Ada");
+      BindingContext<Team> context = new BindingContext<>(Team.class);
+      context.bind(component, "leader").add();
+      Team team = new Team();
+      team.setLeader(ada);
+
+      component.selectKey("");
+      context.write(team);
+
+      assertNull(team.getLeader());
+    }
+
+    @Test
+    void shouldWriteSelectedKeyOfThePropertyType() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      Member ada = new Member();
+      component.add("", "");
+      component.add(ada, "Ada");
+      BindingContext<Team> context = new BindingContext<>(Team.class);
+      context.bind(component, "leader").add();
+      Team team = new Team();
+
+      component.selectKey(ada);
+      context.write(team);
+
+      assertSame(ada, team.getLeader());
+    }
+
+    @Test
+    void shouldWriteBlankKeyToTextProperty() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.add("", "");
+      component.add("red", "Red");
+      BindingContext<Team> context = new BindingContext<>(Team.class);
+      context.bind(component, "color").add();
+      Team team = new Team();
+      team.setColor("red");
+
+      component.selectKey("");
+      context.write(team);
+
+      assertEquals("", team.getColor());
+    }
+
+    @Test
+    void shouldRejectKeyOfAnotherType() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.add(5L, "Five");
+      BindingContext<Team> context = new BindingContext<>(Team.class);
+      context.bind(component, "leader").add();
+      Team team = new Team();
+
+      component.selectKey(5L);
+
+      assertThrows(IllegalArgumentException.class, () -> context.write(team));
+    }
+
+    @Test
+    void shouldHandBlankKeyToSetterOfTheBinding() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.add("", "");
+      BindingContext<Team> context = new BindingContext<>(Team.class);
+      context.bind(component, "leader", Object.class)
+          .useSetter((team, key) -> team.setColor("key:" + key)).add();
+      Team team = new Team();
+
+      component.selectKey("");
+      context.write(team);
+
+      assertEquals("key:", team.getColor());
+    }
+
+    @Test
+    void shouldKeepTransformerOfTheBinding() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      Member ada = new Member();
+      component.add("", "");
+      BindingContext<Team> context = new BindingContext<>(Team.class);
+      context.bind(component, "leader", Member.class)
+          .useTransformer(Transformer.of(key -> ada, member -> "")).add();
+      Team team = new Team();
+
+      component.selectKey("");
+      context.write(team);
+
+      assertSame(ada, team.getLeader());
+    }
+  }
+
+  public static class Member {
+  }
+
+  public static class Team {
+    private Member leader;
+    private String color;
+
+    public Member getLeader() {
+      return leader;
+    }
+
+    public void setLeader(Member leader) {
+      this.leader = leader;
+    }
+
+    public String getColor() {
+      return color;
+    }
+
+    public void setColor(String color) {
+      this.color = color;
     }
   }
 }
