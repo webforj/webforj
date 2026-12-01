@@ -244,8 +244,7 @@ public class AvatarRenderer<T> extends AbstractVoidElementRenderer<T> {
     setAttribute(EXPANSE_ATTR, "", false);
     String html = super.build();
     if (icon != null) {
-      String iconHtml =
-          "<dwc-icon name='" + icon.getName() + "' pool='" + icon.getPool() + "'></dwc-icon>";
+      String iconHtml = toIconHtml(icon, null);
       int closeTagIndex = html.lastIndexOf("</" + getNodeName() + ">");
 
       return new StringBuilder(html).insert(closeTagIndex, iconHtml).toString();

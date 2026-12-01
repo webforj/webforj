@@ -120,4 +120,21 @@ class EmailRendererTest {
         <%% } %%>""".formatted(r.getKey());
     assertEquals(expected, r.build());
   }
+
+  @Test
+  void shouldKeepHrefExpressionUnchanged() {
+    EmailRenderer<String> r = new EmailRenderer<>();
+    String expected = """
+        <%% if (cell.value != null && cell.value !== '') { %%><a
+          tabindex='-1' style='color:inherit;text-decoration:none' \
+        href='<%%- 'mailto:' + cell.value %%>'
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+          <dwc-icon name='mail' pool='tabler' theme='primary'></dwc-icon> <%%- cell.value %%>
+        </a>
+        <%% } %%>""".formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
 }

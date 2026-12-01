@@ -118,4 +118,21 @@ class BadgeRendererTest {
         """.formatted(r.getKey());
     assertEquals(expected, r.build());
   }
+
+  @Test
+  void shouldEscapeApostropheInIconName() {
+    BadgeRenderer<String> r = new BadgeRenderer<>("Active");
+    r.setIcon(new TestIconDefinition("it's", "tabler"));
+    String expected = """
+        <dwc-badge
+          expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+          <dwc-icon name='it&apos;s' pool='tabler'></dwc-icon> Active
+        </dwc-badge>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
 }

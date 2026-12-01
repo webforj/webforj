@@ -119,7 +119,7 @@ class AvatarRendererTest {
     r.setIcon(new TestIconDefinition("user", "tabler"));
     String expected = """
         <dwc-avatar
-          initials='<' label='</dwc-avatar>' expanse=''
+          initials='&lt;' label='&lt;/dwc-avatar&gt;' expanse=''
           data-k='%1$s'
           data-c='<%%= cell.column.key %%>'
           data-i='<%%= cell.row.key %%>'
@@ -127,6 +127,56 @@ class AvatarRendererTest {
         \s\s
         <dwc-icon name='user' pool='tabler'></dwc-icon></dwc-avatar>
         """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldEscapeApostropheInLabel() {
+    AvatarRenderer<String> r = new AvatarRenderer<>("O'Brien");
+    String expected = """
+        <dwc-avatar
+          initials='O' label='O&apos;Brien' expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        </dwc-avatar>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldEscapeApostropheInIconPool() {
+    AvatarRenderer<String> r = new AvatarRenderer<>("Ada");
+    r.setIcon(new TestIconDefinition("user", "it's"));
+    String expected = """
+        <dwc-avatar
+          initials='A' label='Ada' expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        <dwc-icon name='user' pool='it&apos;s'></dwc-icon></dwc-avatar>
+        """.formatted(r.getKey());
+    assertEquals(expected, r.build());
+  }
+
+  @Test
+  void shouldKeepClientSideLabelAndInitialsUnchanged() {
+    AvatarRenderer<String> r = new AvatarRenderer<>();
+    String expected = """
+        <%% if (cell.value != null && cell.value !== '') { %%><dwc-avatar
+          initials='<%%- String(cell.value == null ? '' : cell.value).trim().split(' ')\
+        .filter(s => s).map(s => s[0]).join('') %%>' label='<%%- cell.value %%>' expanse=''
+          data-k='%1$s'
+          data-c='<%%= cell.column.key %%>'
+          data-i='<%%= cell.row.key %%>'
+          onclick="this.getRootNode().host['__%1$s__'](this)">
+         \s
+        </dwc-avatar>
+        <%% } %%>""".formatted(r.getKey());
     assertEquals(expected, r.build());
   }
 }
