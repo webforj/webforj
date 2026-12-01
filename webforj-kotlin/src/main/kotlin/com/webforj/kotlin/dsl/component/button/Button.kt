@@ -80,7 +80,7 @@ fun @WebforjDsl Button.iconSlot(block: @WebforjDsl HasComponents.() -> Component
  * @param block The initialization steps of the badge `Component`.
  */
 fun <T : DwcButton<T>> @WebforjDsl DwcButton<T>.badgeSlot(
-  block: @WebforjDsl HasComponents.() -> Component
+  block: @WebforjDsl HasComponents.() -> Component,
 ) {
   SingleSlotSetter(block).setSlot(this, DwcButton<T>::setBadge)
 }
