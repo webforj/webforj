@@ -61,4 +61,10 @@ class IframeSrcContributionTest {
 
     verify(iframe).setSrc("https://example.com/embed");
   }
+
+  @Test
+  @DisplayName("writes the source with setSrc")
+  void shouldWriteSetSrc() {
+    assertEquals("setSrc", contribution.getSourceMethodName("Source"));
+  }
 }

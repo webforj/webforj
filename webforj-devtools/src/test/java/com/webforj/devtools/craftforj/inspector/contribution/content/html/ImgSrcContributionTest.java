@@ -61,4 +61,10 @@ class ImgSrcContributionTest {
 
     verify(img).setSrc("https://example.com/logo.png");
   }
+
+  @Test
+  @DisplayName("writes the source with setSrc")
+  void shouldWriteSetSrc() {
+    assertEquals("setSrc", contribution.getSourceMethodName("Source"));
+  }
 }
