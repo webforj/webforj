@@ -13,13 +13,16 @@ import com.webforj.component.list.sink.ListClickEventSink;
 import com.webforj.component.list.sink.ListCloseEventSink;
 import com.webforj.component.list.sink.ListOpenEventSink;
 import com.webforj.concern.HasPrefixAndSuffix;
+import com.webforj.data.BeanIntrospection;
 import com.webforj.data.binding.Binding;
 import com.webforj.data.binding.BindingContext;
 import com.webforj.data.binding.concern.BindAware;
 import com.webforj.data.event.ValueChangeEvent;
+import com.webforj.data.transformation.transformer.Transformer;
 import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.exceptions.WebforjRuntimeException;
+import java.beans.IntrospectionException;
 
 /**
  * An abstract class representing a selectable dropdown component that extends the functionality of
@@ -440,16 +443,25 @@ public abstract class DwcSelectDropdown<T extends DwcList<T, Object>> extends Dw
 
   /**
    * {@inheritDoc}
+   *
+   * <p>
+   * A selected key that is a blank text and not a value of the property type is written as no
+   * value. A binding with its own setter or transformer receives the key as it is.
+   * </p>
    */
   @Override
   public <B> void onBind(BindingContext<B> context, Class<B> beanClass, String propertyName) {
     @SuppressWarnings("unchecked")
-    Binding<T, Object, B, String> binding =
-        (Binding<T, Object, B, String>) context.getBinding(propertyName);
+    Binding<T, Object, B, Object> binding =
+        (Binding<T, Object, B, Object>) context.getBinding(propertyName);
 
-    if (!binding.getTransformer().isPresent()) {
-      binding.setTransformer(new TypeTransformer<>());
+    if (binding.getTransformer().isPresent()) {
+      return;
     }
+
+    Class<?> type = findPropertyType(beanClass, propertyName);
+    binding.setTransformer(Transformer.of(
+        key -> binding.getSetter().isEmpty() && isNoValue(key, type) ? null : key, value -> value));
   }
 
   /**
@@ -484,6 +496,20 @@ public abstract class DwcSelectDropdown<T extends DwcList<T, Object>> extends Dw
     if (this.opened) {
       open();
     }
+  }
+
+  private static Class<?> findPropertyType(Class<?> beanClass, String propertyName) {
+    try {
+      BeanIntrospection.Property property =
+          BeanIntrospection.of(beanClass).getProperty(propertyName);
+      return property == null ? null : property.getPropertyType();
+    } catch (IntrospectionException e) {
+      return null;
+    }
+  }
+
+  private static boolean isNoValue(Object key, Class<?> type) {
+    return type != null && key instanceof String text && text.isBlank() && !type.isInstance(key);
   }
 
   private BBjComboBox inferComboBox() {
