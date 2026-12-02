@@ -329,6 +329,7 @@
             <publishingServerId>central</publishingServerId>
             <autoPublish>false</autoPublish>
             <waitUntil>published</waitUntil>
+            <checksums>required</checksums>
           </configuration>
         </plugin>
       </plugins>
