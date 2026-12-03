@@ -238,8 +238,8 @@ class BBjAdminGatewayTwoFactorTest {
       assertEquals(Kind.TWO_FACTOR_REQUIRED, failure.getKind());
       assertEquals(REQUIRED + DETAIL, failure.getMessage());
       BBjPendingChallenge pending = failure.getPendingChallenge();
-      assertEquals(NEXT_CHALLENGE_TOKEN, pending.getToken());
-      BBjTwoFactorChallenge challenge = pending.getChallenge();
+      assertEquals(NEXT_CHALLENGE_TOKEN, pending.token());
+      BBjTwoFactorChallenge challenge = pending.challenge();
       assertEquals(expectedMethod, challenge.getMethod());
       assertEquals(NOW.plusSeconds(300), challenge.getExpiresAt());
       assertEquals(4, challenge.getAttemptsRemaining());
@@ -261,7 +261,7 @@ class BBjAdminGatewayTwoFactorTest {
       BBjAdminFailure failure = openFailingSession(wrapped);
 
       assertEquals(Kind.TWO_FACTOR_REQUIRED, failure.getKind());
-      assertEquals(NEXT_CHALLENGE_TOKEN, failure.getPendingChallenge().getToken());
+      assertEquals(NEXT_CHALLENGE_TOKEN, failure.getPendingChallenge().token());
     }
 
     @Test
@@ -343,7 +343,7 @@ class BBjAdminGatewayTwoFactorTest {
               createChallenge(BBjAdminTwoFactorChallenge.METHOD_EMAIL)));
 
       assertEquals(Kind.TWO_FACTOR_REQUIRED, failure.getKind());
-      BBjTwoFactorChallenge challenge = failure.getPendingChallenge().getChallenge();
+      BBjTwoFactorChallenge challenge = failure.getPendingChallenge().challenge();
       assertEquals(BBjTwoFactorMethod.EMAIL, challenge.getMethod());
       assertEquals(NOW.plusSeconds(300), challenge.getExpiresAt());
       assertEquals(4, challenge.getAttemptsRemaining());
@@ -451,7 +451,7 @@ class BBjAdminGatewayTwoFactorTest {
               createChallenge(BBjAdminTwoFactorChallenge.METHOD_EMAIL)));
 
       assertEquals(Kind.TWO_FACTOR_REQUIRED, failure.getKind());
-      assertEquals(NEXT_CHALLENGE_TOKEN, failure.getPendingChallenge().getToken());
+      assertEquals(NEXT_CHALLENGE_TOKEN, failure.getPendingChallenge().token());
     }
 
     @Test

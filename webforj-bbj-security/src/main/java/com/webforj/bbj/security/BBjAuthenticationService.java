@@ -145,7 +145,7 @@ public final class BBjAuthenticationService {
 
     BBjSession opened;
     try {
-      opened = gateway.completeChallenge(pending.get().getToken(), code);
+      opened = gateway.completeChallenge(pending.get().token(), code);
     } catch (BBjAdminFailure e) {
       return applyAdminFailure(e);
     } catch (RuntimeException e) {
@@ -179,7 +179,7 @@ public final class BBjAuthenticationService {
     }
 
     try {
-      gateway.resendCode(pending.get().getToken());
+      gateway.resendCode(pending.get().token());
     } catch (BBjAdminFailure e) {
       return applyResendFailure(e);
     } catch (RuntimeException e) {
@@ -195,7 +195,7 @@ public final class BBjAuthenticationService {
    * @return the challenge, or empty if no sign in waits for its code
    */
   Optional<BBjTwoFactorChallenge> getPendingChallenge() {
-    return findPendingChallenge().map(BBjPendingChallenge::getChallenge);
+    return findPendingChallenge().map(BBjPendingChallenge::challenge);
   }
 
   /**

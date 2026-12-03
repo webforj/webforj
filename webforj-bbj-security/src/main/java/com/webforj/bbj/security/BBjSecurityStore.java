@@ -138,7 +138,7 @@ public final class BBjSecurityStore {
       }
 
       if (SessionObjectTable.get(CHALLENGE_KEY) instanceof BBjPendingChallenge pendingChallenge
-          && pendingChallenge.getChallenge().getExpiresAt().isAfter(clock.instant())) {
+          && pendingChallenge.challenge().getExpiresAt().isAfter(clock.instant())) {
         return Optional.of(pendingChallenge);
       }
 

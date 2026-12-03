@@ -286,7 +286,7 @@ public final class SignInFixture implements AutoCloseable {
    * @return the challenge, or empty when the store holds none
    */
   public Optional<BBjTwoFactorChallenge> getStoredChallenge() {
-    return Optional.ofNullable(storedChallenge.get()).map(BBjPendingChallenge::getChallenge);
+    return Optional.ofNullable(storedChallenge.get()).map(BBjPendingChallenge::challenge);
   }
 
   /**

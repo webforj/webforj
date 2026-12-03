@@ -25,8 +25,8 @@ class BBjPendingChallengeTest {
     void shouldExposeTheGivenValues() {
       BBjPendingChallenge pending = new BBjPendingChallenge(TOKEN, challenge);
 
-      assertEquals(TOKEN, pending.getToken());
-      assertSame(challenge, pending.getChallenge());
+      assertEquals(TOKEN, pending.token());
+      assertSame(challenge, pending.challenge());
     }
   }
 
