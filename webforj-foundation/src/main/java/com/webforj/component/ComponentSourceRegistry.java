@@ -31,8 +31,7 @@ public final class ComponentSourceRegistry {
    * @param fileName the source file name (e.g., "MyView.java")
    * @param lineNumber the line number in the source file
    */
-  public record SourcePoint(String className, String fileName, int lineNumber) {
-  }
+  public record SourcePoint(String className, String fileName, int lineNumber) {}
 
   private ComponentSourceRegistry() {
     // prevent instantiation
