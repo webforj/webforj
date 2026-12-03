@@ -436,8 +436,8 @@ public class GoogleChart extends ElementComposite
    * Redraw the chart.
    *
    * <p>
-   * Called automatically when data/type/selection/options are changed. Call manually to handle view
-   * updates, page resizes, etc.
+   * Called automatically when data, type, selection, options or the size of the chart change. Call
+   * manually after other view updates.
    * </p>
    *
    * @return the component itself
@@ -512,29 +512,49 @@ public class GoogleChart extends ElementComposite
    */
   @Override
   protected void onDestroy() {
+    String script = """
+        if (component && component.___resizeObserver__) {
+          component.___resizeObserver__.disconnect();
+          component.___resizeObserver__ = null;
+        }
+        """;
+    getOriginalElement().executeJsAsync(script);
+
     super.onDestroy();
-
-    // clean the window resize listener
-    StringBuilder sb = new StringBuilder();
-    sb.append("if (component && component.___handleResize__) {");
-    sb.append("  window.removeEventListener('resize', component.___handleResize__);");
-    sb.append("}");
-
-    getElement().executeJsAsync(sb.toString());
   }
 
   private void handleFirstRender(GoogleChartReadyEvent event) {
-    // add a window resize listener
-    StringBuilder sb = new StringBuilder();
-    sb.append("if (component && component.___handleResize__) {");
-    sb.append("  window.removeEventListener('resize', component.___handleResize__);");
-    sb.append("}");
-    sb.append("component.___handleResize__ = () => component.redraw();");
-    sb.append("window.addEventListener('resize', component.___handleResize__);");
-    getElement().executeJsAsync(sb.toString());
+    String script = """
+        if (component.___resizeObserver__) {
+          component.___resizeObserver__.disconnect();
+        }
+
+        let lastWidth = component.clientWidth;
+        let lastHeight = component.clientHeight;
+        let scheduled = false;
+        component.___resizeObserver__ = new ResizeObserver(() => {
+          const width = component.clientWidth;
+          const height = component.clientHeight;
+          if (width === 0 || height === 0 || (width === lastWidth && height === lastHeight)) {
+            return;
+          }
+
+          lastWidth = width;
+          lastHeight = height;
+          if (!scheduled) {
+            scheduled = true;
+            requestAnimationFrame(() => {
+              scheduled = false;
+              component.redraw();
+            });
+          }
+        });
+        component.___resizeObserver__.observe(component);
+        """;
+    getOriginalElement().executeJsAsync(script);
 
     this.firstRenderListenerRegistration.remove();
-    getElement().executeJsAsync("requestAnimationFrame(() => component.redraw());");
+    getOriginalElement().executeJsAsync("requestAnimationFrame(() => component.redraw());");
   }
 
   Element getOriginalElement() {
