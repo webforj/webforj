@@ -1,6 +1,5 @@
 package com.webforj.devtools.craftforj.utilities;
 
-import com.webforj.App;
 import com.webforj.component.Component;
 import com.webforj.component.ComponentSourceRegistry;
 import com.webforj.component.ComponentSourceRegistry.SourcePoint;
@@ -9,7 +8,7 @@ import com.webforj.component.Composite;
 import com.webforj.component.DwcComponent;
 import com.webforj.component.element.Element;
 import com.webforj.component.element.ElementComposite;
-import com.webforj.component.window.Frame;
+import com.webforj.component.window.Window;
 import com.webforj.concern.HasComponents;
 import com.webforj.devtools.craftforj.model.ComponentMeta;
 import com.webforj.devtools.craftforj.source.model.SourceLocation;
@@ -53,8 +52,8 @@ public class ComponentMapBuilder {
     Map<String, List<ComponentMeta>> componentMap = new HashMap<>();
     Set<String> visited = new HashSet<>();
 
-    for (Frame frame : App.getFrames()) {
-      collectComponents(frame, componentMap, visited, new ArrayList<>());
+    for (Window window : ComponentTree.findWindows()) {
+      collectComponents(window, componentMap, visited, new ArrayList<>());
     }
 
     return componentMap;
@@ -71,8 +70,8 @@ public class ComponentMapBuilder {
 
     visited.add(componentId);
 
-    if (component instanceof Frame frame) {
-      processFrame(frame, map, visited);
+    if (component instanceof Window window) {
+      addWindow(window, map, visited);
       return;
     }
 
@@ -91,16 +90,15 @@ public class ComponentMapBuilder {
     }
   }
 
-  private void processFrame(Frame frame, Map<String, List<ComponentMeta>> map,
-      Set<String> visited) {
-    String clientId = frame.getClientComponentId();
+  private void addWindow(Window window, Map<String, List<ComponentMeta>> map, Set<String> visited) {
+    String clientId = window.getClientComponentId();
     if (clientId != null && !clientId.isEmpty()) {
       List<ComponentMeta> stack = new ArrayList<>();
-      stack.add(createComponentMeta(frame));
+      stack.add(createComponentMeta(window));
       map.put(clientId, stack);
     }
 
-    for (Component child : frame.getComponents()) {
+    for (Component child : window.getComponents()) {
       collectComponents(child, map, visited, new ArrayList<>());
     }
   }
@@ -171,15 +169,29 @@ public class ComponentMapBuilder {
       }
     }
 
+    Object origin = ComponentSourceRegistry.getOrigin(component);
+    Class<?> declaredType = component.getClass();
     List<SourcePoint> chain = ComponentSourceRegistry.getSourceChain(component);
     int declaringIndex = findDeclaringIndex(chain);
-    SourceLocation source = createSourceLocation(component, chain, declaringIndex);
-    SourceLocation usageSource = createUsageSourceLocation(chain, declaringIndex);
+    if (origin != null) {
+      List<SourcePoint> originChain = ComponentSourceRegistry.getSourceChain(origin);
+      int originIndex = findDeclaringIndex(originChain);
+      if (originIndex >= 0) {
+        declaredType = origin.getClass();
+        chain = originChain;
+        declaringIndex = originIndex;
+      }
+    }
 
-    ComponentMeta meta = new ComponentMeta(component.getComponentId(),
-        component.getClass().getName(), compositeComponentType,
-        component.getClass().getSimpleName(), isComposite, source, usageSource);
-    meta.setKotlin(isKotlinDeclared(component, chain, declaringIndex));
+    SourceLocation source = createSourceLocation(component, declaredType, chain, declaringIndex);
+    SourceLocation usageSource = createUsageSourceLocation(chain, declaringIndex);
+    String displayName =
+        origin == null ? component.getClass().getSimpleName() : origin.getClass().getSimpleName();
+
+    ComponentMeta meta =
+        new ComponentMeta(component.getComponentId(), component.getClass().getName(),
+            compositeComponentType, displayName, isComposite, source, usageSource);
+    meta.setKotlin(isKotlinDeclared(declaredType, chain, declaringIndex));
 
     return meta;
   }
@@ -207,18 +219,18 @@ public class ComponentMapBuilder {
         SourceFileResolver.ALL_EXTENSIONS);
   }
 
-  private boolean isKotlinDeclared(Component component, List<SourcePoint> chain,
+  private boolean isKotlinDeclared(Class<?> declaredType, List<SourcePoint> chain,
       int declaringIndex) {
     if (declaringIndex >= 0) {
       return KotlinClassDetector.isKotlin(chain.get(declaringIndex).className(),
-          component.getClass().getClassLoader());
+          declaredType.getClassLoader());
     }
 
-    return KotlinClassDetector.isKotlin(component.getClass());
+    return KotlinClassDetector.isKotlin(declaredType);
   }
 
-  private SourceLocation createSourceLocation(Component component, List<SourcePoint> chain,
-      int declaringIndex) {
+  private SourceLocation createSourceLocation(Component component, Class<?> declaredType,
+      List<SourcePoint> chain, int declaringIndex) {
     if (declaringIndex < 0) {
       return null;
     }
@@ -230,8 +242,8 @@ public class ComponentMapBuilder {
     int line = point.lineNumber();
     String declaringClass = getOuterClassName(point.className());
     String componentType = component.getClass().getName();
-    String variableName = parserService.extractVariableName(Path.of(file), line,
-        ComponentTypeNames.of(component.getClass()));
+    String variableName =
+        parserService.extractVariableName(Path.of(file), line, ComponentTypeNames.of(declaredType));
 
     return new SourceLocation(file, line, declaringClass, variableName, componentType);
   }
