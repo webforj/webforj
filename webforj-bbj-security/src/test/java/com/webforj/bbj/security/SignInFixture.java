@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,11 +12,15 @@ import com.typesafe.config.ConfigFactory;
 import com.webforj.bbj.security.model.BBjLoginStatus;
 import com.webforj.bbj.security.model.BBjPrincipal;
 import com.webforj.bbj.security.model.BBjSession;
+import com.webforj.bbj.security.model.BBjTwoFactorChallenge;
 import com.webforj.router.history.Location;
 import com.webforj.router.security.RouteSecurityManager;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -79,6 +84,7 @@ public final class SignInFixture implements AutoCloseable {
     }
   };
   private final AtomicReference<BBjSession> storedSession = new AtomicReference<>();
+  private final AtomicReference<BBjPendingChallenge> storedChallenge = new AtomicReference<>();
   private final Level previousLevel;
   private BBjAuthenticationService service;
 
@@ -97,6 +103,16 @@ public final class SignInFixture implements AutoCloseable {
       return null;
     }).when(store).clearSession();
     when(store.readSession()).thenAnswer(call -> Optional.ofNullable(storedSession.get()));
+    doAnswer(call -> {
+      storedChallenge.set(call.getArgument(0));
+      return null;
+    }).when(store).savePendingChallenge(any());
+    doAnswer(call -> {
+      storedChallenge.set(null);
+      return null;
+    }).when(store).clearPendingChallenge();
+    when(store.readPendingChallenge())
+        .thenAnswer(call -> Optional.ofNullable(storedChallenge.get()));
     when(store.isAvailable()).thenReturn(true);
     service = createBuilder().build();
   }
@@ -160,34 +176,11 @@ public final class SignInFixture implements AutoCloseable {
    * @return the status of the sign in
    */
   public BBjLoginStatus login(String userName, String password) {
-    return service.login(userName, password, null);
+    return service.login(userName, password);
   }
 
   /**
-   * Signs in through the service with a 2 factor code.
-   *
-   * @param userName the user name
-   * @param password the password
-   * @param code the 2 factor code
-   *
-   * @return the status of the sign in
-   */
-  public BBjLoginStatus login(String userName, String password, String code) {
-    return service.login(userName, password, code);
-  }
-
-  /**
-   * Keeps a pending sign in through the service.
-   *
-   * @param userName the user name
-   * @param password the password
-   */
-  public void savePendingLogin(String userName, String password) {
-    service.savePendingLogin(userName, password);
-  }
-
-  /**
-   * Completes the pending sign in through the service.
+   * Completes the pending 2 factor challenge through the service.
    *
    * @param code the 2 factor code
    *
@@ -197,7 +190,36 @@ public final class SignInFixture implements AutoCloseable {
     return service.sendCode(code);
   }
 
-  /** Ends the pending sign in through the service. */
+  /**
+   * Asks for the email code of the pending 2 factor challenge again through the service.
+   *
+   * @return the status of the code step
+   */
+  public BBjLoginStatus resendCode() {
+    return service.resendCode();
+  }
+
+  /**
+   * Gets the pending 2 factor challenge through the service.
+   *
+   * @return the challenge, or empty when no sign in waits for its code
+   */
+  public Optional<BBjTwoFactorChallenge> getPendingChallenge() {
+    return service.getPendingChallenge();
+  }
+
+  /**
+   * Asks for a password reset email through the service.
+   *
+   * @param userName the user name
+   *
+   * @return true when BBj accepted the request
+   */
+  public boolean requestPasswordReset(String userName) {
+    return service.requestPasswordReset(userName);
+  }
+
+  /** Ends the pending 2 factor challenge through the service. */
   public void clearPending() {
     service.clearPending();
   }
@@ -258,6 +280,49 @@ public final class SignInFixture implements AutoCloseable {
     when(store.isAvailable()).thenReturn(available);
   }
 
+  /**
+   * Gets the 2 factor challenge the session store holds.
+   *
+   * @return the challenge, or empty when the store holds none
+   */
+  public Optional<BBjTwoFactorChallenge> getStoredChallenge() {
+    return Optional.ofNullable(storedChallenge.get()).map(BBjPendingChallenge::getChallenge);
+  }
+
+  /**
+   * Gets the values of all fields of the service and every argument the store received.
+   *
+   * @return the values the service keeps or hands to the store
+   * @throws IllegalAccessException if a field of the service cannot be read
+   */
+  public List<Object> getKeptValues() throws IllegalAccessException {
+    List<Object> values = new ArrayList<>();
+    for (Field field : BBjAuthenticationService.class.getDeclaredFields()) {
+      if (!Modifier.isStatic(field.getModifiers())) {
+        field.setAccessible(true);
+        values.add(field.get(service));
+      }
+    }
+
+    mockingDetails(store).getInvocations()
+        .forEach(invocation -> values.addAll(List.of(invocation.getArguments())));
+
+    return values;
+  }
+
+  /**
+   * Creates the failure of a sign in that needs a 2 factor code, carrying a challenge.
+   *
+   * @param token the token of the challenge
+   * @param challenge the data of the challenge
+   *
+   * @return the failure
+   */
+  public static BBjAdminFailure createChallengeFailure(String token,
+      BBjTwoFactorChallenge challenge) {
+    return new BBjAdminFailure(new BBjPendingChallenge(token, challenge), "code required");
+  }
+
   /** Restores the session of the session store through the service. */
   public void restoreSession() {
     service.restoreSession();
@@ -272,21 +337,19 @@ public final class SignInFixture implements AutoCloseable {
    * @return the stubbing
    */
   public OngoingStubbing<BBjSession> whenOpenSession(String userName, String password) {
-    return when(gateway.openSession(userName, password, null));
+    return when(gateway.openSession(userName, password));
   }
 
   /**
-   * Stubs the opening of a session with a 2 factor code on the gateway.
+   * Stubs the completion of a 2 factor challenge on the gateway.
    *
-   * @param userName the user name
-   * @param password the password
+   * @param challengeToken the token of the challenge
    * @param code the 2 factor code
    *
    * @return the stubbing
    */
-  public OngoingStubbing<BBjSession> whenOpenSession(String userName, String password,
-      String code) {
-    return when(gateway.openSession(userName, password, code));
+  public OngoingStubbing<BBjSession> whenCompleteChallenge(String challengeToken, String code) {
+    return when(gateway.completeChallenge(challengeToken, code));
   }
 
   /**
@@ -322,6 +385,36 @@ public final class SignInFixture implements AutoCloseable {
   }
 
   /**
+   * Makes the resending of a 2 factor code fail on the gateway.
+   *
+   * @param challengeToken the token of the challenge
+   * @param failure the failure to throw
+   */
+  public void setResendCodeFailure(String challengeToken, Throwable failure) {
+    doThrow(failure).when(gateway).resendCode(challengeToken);
+  }
+
+  /**
+   * Makes a password reset request fail on the gateway.
+   *
+   * @param userName the user name
+   * @param redirectUrl the redirect URL
+   * @param failure the failure to throw
+   */
+  public void setPasswordResetFailure(String userName, String redirectUrl, Throwable failure) {
+    doThrow(failure).when(gateway).requestPasswordReset(userName, redirectUrl);
+  }
+
+  /**
+   * Makes the saving of a 2 factor challenge fail on the store.
+   *
+   * @param failure the failure to throw
+   */
+  public void setSaveChallengeFailure(Throwable failure) {
+    doThrow(failure).when(store).savePendingChallenge(any());
+  }
+
+  /**
    * Makes the reading of a user name fail on the gateway.
    *
    * @param target the session
@@ -339,20 +432,40 @@ public final class SignInFixture implements AutoCloseable {
    * @param password the password
    */
   public void verifyOpenSession(VerificationMode mode, String userName, String password) {
-    verify(gateway, mode).openSession(userName, password, null);
+    verify(gateway, mode).openSession(userName, password);
   }
 
   /**
-   * Verifies the opening of a session with a 2 factor code on the gateway.
+   * Verifies the completion of a 2 factor challenge on the gateway.
+   *
+   * @param mode the verification mode
+   * @param challengeToken the token of the challenge
+   * @param code the 2 factor code
+   */
+  public void verifyCompleteChallenge(VerificationMode mode, String challengeToken, String code) {
+    verify(gateway, mode).completeChallenge(challengeToken, code);
+  }
+
+  /**
+   * Verifies the resending of a 2 factor code on the gateway.
+   *
+   * @param mode the verification mode
+   * @param challengeToken the token of the challenge
+   */
+  public void verifyResendCode(VerificationMode mode, String challengeToken) {
+    verify(gateway, mode).resendCode(challengeToken);
+  }
+
+  /**
+   * Verifies a password reset request on the gateway.
    *
    * @param mode the verification mode
    * @param userName the user name
-   * @param password the password
-   * @param code the 2 factor code
+   * @param redirectUrl the redirect URL
    */
-  public void verifyOpenSession(VerificationMode mode, String userName, String password,
-      String code) {
-    verify(gateway, mode).openSession(userName, password, code);
+  public void verifyRequestPasswordReset(VerificationMode mode, String userName,
+      String redirectUrl) {
+    verify(gateway, mode).requestPasswordReset(userName, redirectUrl);
   }
 
   /**

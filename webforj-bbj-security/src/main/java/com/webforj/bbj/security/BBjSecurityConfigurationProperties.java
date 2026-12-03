@@ -18,7 +18,8 @@ import java.util.Optional;
  *
  * <p>
  * Security is enabled and routes are secure by default unless set otherwise. No authentication
- * path, no deny path, no logout success path and no code path are set by default.
+ * path, no deny path, no logout success path, no code path and no password reset redirect URL are
+ * set by default.
  * </p>
  *
  * <p>
@@ -50,8 +51,9 @@ public final class BBjSecurityConfigurationProperties {
   private static final String CHECK_SECONDS = TOKEN_PREFIX + "check-seconds";
   private static final String RENEW_BEFORE_MINUTES = TOKEN_PREFIX + "renew-before-minutes";
   private static final String TWO_FACTOR_PREFIX = BBJ_PREFIX + "two-factor.";
-  private static final String PENDING_SECONDS = TWO_FACTOR_PREFIX + "pending-seconds";
   private static final String CODE_PATH = TWO_FACTOR_PREFIX + "code-path";
+  private static final String PASSWORD_RESET_PREFIX = BBJ_PREFIX + "password-reset.";
+  private static final String PASSWORD_RESET_REDIRECT_URL = PASSWORD_RESET_PREFIX + "redirect-url";
   // Admin Keys
   private static final String ADMIN_PREFIX = BBJ_PREFIX + "admin.";
   private static final String ADMIN_TIMEOUT_SECONDS = ADMIN_PREFIX + "timeout-seconds";
@@ -72,8 +74,8 @@ public final class BBjSecurityConfigurationProperties {
   private Integer tokenMinutes = 30;
   private Integer checkSeconds = 30;
   private Integer renewBeforeMinutes = 5;
-  private Integer pendingSeconds = 300;
   private String codePath;
+  private String passwordResetRedirectUrl;
   private String defaultSuccessPath = "/";
   private Boolean returnAfterLogin = true;
   private String logoutSuccessPath;
@@ -92,6 +94,7 @@ public final class BBjSecurityConfigurationProperties {
       readBBjKeys(properties, resolved);
       readTokenKeys(properties, resolved);
       readTwoFactorKeys(properties, resolved);
+      readPasswordResetKeys(properties, resolved);
       readAdminKeys(properties, resolved);
 
       return true;
@@ -153,13 +156,16 @@ public final class BBjSecurityConfigurationProperties {
 
   private static void readTwoFactorKeys(BBjSecurityConfigurationProperties properties,
       Config config) {
-    if (config.hasPath(PENDING_SECONDS)) {
-      readInt(config, PENDING_SECONDS, 1, Integer.MAX_VALUE)
-          .ifPresent(properties::setPendingSeconds);
-    }
-
     if (config.hasPath(CODE_PATH)) {
       readString(config, CODE_PATH).ifPresent(properties::setCodePath);
+    }
+  }
+
+  private static void readPasswordResetKeys(BBjSecurityConfigurationProperties properties,
+      Config config) {
+    if (config.hasPath(PASSWORD_RESET_REDIRECT_URL)) {
+      readString(config, PASSWORD_RESET_REDIRECT_URL)
+          .ifPresent(properties::setPasswordResetRedirectUrl);
     }
   }
 
@@ -447,28 +453,6 @@ public final class BBjSecurityConfigurationProperties {
   }
 
   /**
-   * Gets the seconds a sign in waits for its 2 factor code.
-   *
-   * @return the seconds a pending sign in is kept
-   */
-  public Integer getPendingSeconds() {
-    return pendingSeconds;
-  }
-
-  /**
-   * Sets the seconds a sign in waits for its 2 factor code.
-   *
-   * <p>
-   * A {@code null} value is ignored with a warning and the current value stays.
-   * </p>
-   *
-   * @param pendingSeconds the seconds a pending sign in is kept
-   */
-  public void setPendingSeconds(Integer pendingSeconds) {
-    this.pendingSeconds = resolveValue(PENDING_SECONDS, pendingSeconds, this.pendingSeconds);
-  }
-
-  /**
    * Gets the path opened after a sign in that waits for its 2 factor code.
    *
    * @return the code path, or null if none is set
@@ -484,6 +468,24 @@ public final class BBjSecurityConfigurationProperties {
    */
   public void setCodePath(String codePath) {
     this.codePath = codePath;
+  }
+
+  /**
+   * Gets the redirect URL that a password reset request hands to BBj.
+   *
+   * @return the redirect URL, or null if none is set
+   */
+  public String getPasswordResetRedirectUrl() {
+    return passwordResetRedirectUrl;
+  }
+
+  /**
+   * Sets the redirect URL that a password reset request hands to BBj.
+   *
+   * @param passwordResetRedirectUrl the redirect URL
+   */
+  public void setPasswordResetRedirectUrl(String passwordResetRedirectUrl) {
+    this.passwordResetRedirectUrl = passwordResetRedirectUrl;
   }
 
   /**

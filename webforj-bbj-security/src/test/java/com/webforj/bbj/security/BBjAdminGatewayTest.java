@@ -60,7 +60,6 @@ class BBjAdminGatewayTest {
   private static final String RENEWED_TOKEN = "renewedtoken5678";
   private static final String UNAVAILABLE = "BBj Admin API is unavailable: ";
   private static final String CODE = "654321";
-  private static final String CODE_TOKEN = "codetoken9012";
   private static final String TRUSTSTORE = "/etc/bbj/admin.p12";
   private static final String TRUSTSTORE_PASSWORD = "store-secret-2";
   private static final String WRONG_CODE_TEXT =
@@ -112,22 +111,12 @@ class BBjAdminGatewayTest {
         null, Locale.ENGLISH, null, null)).thenReturn(renewedAdmin);
   }
 
-  private void setCodeAdmin(BBjAdminBase codeAdmin) throws BBjAdminException {
-    when(codeAdmin.getTokenValue()).thenReturn(CODE_TOKEN);
-    when(codeAdmin.renewToken(CODE_TOKEN, 30L)).thenReturn(TOKEN);
-    factory.when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, false, 10000, "alice", PASSWORD,
-        Locale.ENGLISH, null, null, CODE)).thenReturn(codeAdmin);
-  }
 
-  private void setCodeAdminFailure(Throwable failure) {
-    factory.when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, false, 10000, "alice", PASSWORD,
-        Locale.ENGLISH, null, null, CODE)).thenThrow(failure);
-  }
 
   private BBjAdminFailure openFailingSession(Throwable failure) {
     setTokenFailure(failure);
 
-    return assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+    return assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
   }
 
   private BBjAdminFailure readFailingUserName(Throwable failure) throws BBjAdminException {
@@ -158,22 +147,13 @@ class BBjAdminGatewayTest {
         Arguments.of(new IllegalStateException("boom"), Kind.UNAVAILABLE));
   }
 
-  private static Stream<Arguments> getCodeSignInFailures() {
-    return Stream.of(Arguments.of(new BBjAdminException(WRONG_CODE_TEXT), Kind.INVALID_CODE),
-        Arguments.of(
-            new BBjAdminException("Unable to authenticate user. Invalid username/password."),
-            Kind.INVALID_CREDENTIALS),
-        Arguments.of(new BBjAdminException("Server did not accept the connection"),
-            Kind.UNAVAILABLE),
-        Arguments.of(new IllegalStateException("boom"), Kind.UNAVAILABLE));
-  }
 
   private static Stream<Arguments> getKnownTexts() {
     return Stream.of(
         Arguments.of("Unable to authenticate user. Invalid username/password.",
             Kind.INVALID_CREDENTIALS),
         Arguments.of("Unable to authenticate user. Authentication failed. "
-            + "Invalid 2-factor authentication code.", Kind.INVALID_CODE),
+            + "Invalid 2-factor authentication code.", Kind.UNAVAILABLE),
         Arguments.of("Unable to authenticate user. Authentication failed. "
             + "2-factor authentication code required.", Kind.TWO_FACTOR_REQUIRED),
         Arguments.of("Server failed login: Authentication token is expired", Kind.TOKEN_REJECTED),
@@ -182,7 +162,7 @@ class BBjAdminGatewayTest {
         Arguments.of("Authentication token is expired", Kind.TOKEN_REJECTED),
         Arguments.of("Unable to verify authentication token", Kind.TOKEN_REJECTED),
         Arguments.of("Server failed login: some reason nobody knows", Kind.TOKEN_REJECTED),
-        Arguments.of(WRONG_CODE_TEXT, Kind.INVALID_CODE),
+        Arguments.of(WRONG_CODE_TEXT, Kind.TOKEN_REJECTED),
         Arguments.of("Unable to communicate with server.  Server may have gone down.",
             Kind.UNAVAILABLE),
         Arguments.of("Server did not accept the connection", Kind.UNAVAILABLE),
@@ -201,8 +181,7 @@ class BBjAdminGatewayTest {
             "BBj Admin API requires a 2-factor "
                 + "code: BBjAdminException: 2-factor authentication code required"),
         Arguments.of("Invalid 2-factor authentication code",
-            "BBj Admin API refused the 2-factor code: "
-                + "BBjAdminException: Invalid 2-factor authentication code"),
+            UNAVAILABLE + "BBjAdminException: Invalid 2-factor authentication code"),
         Arguments.of("Server failed login: Authentication token is expired",
             "BBj Admin API refused the token: BBjAdminException: "
                 + "Server failed login: Authentication token is expired"),
@@ -219,7 +198,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenReturn("Alice");
       when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
 
-      BBjSession session = gateway.openSession("alice", PASSWORD, null);
+      BBjSession session = gateway.openSession("alice", PASSWORD);
 
       assertEquals("Alice", session.getPrincipal().getUserName());
       assertEquals(TOKEN, session.getToken());
@@ -242,7 +221,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenReturn("alice");
       when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
 
-      BBjSession session = configured.openSession("alice", PASSWORD, null);
+      BBjSession session = configured.openSession("alice", PASSWORD);
 
       assertEquals(NOW.plusSeconds(45 * 60), session.getExpiresAt());
       factory.verify(() -> BBjAdminFactory.getAuthToken(loopback, 2003, false, 7000, "alice",
@@ -260,7 +239,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenReturn("alice");
       when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(groups));
 
-      BBjPrincipal principal = gateway.openSession("alice", PASSWORD, null).getPrincipal();
+      BBjPrincipal principal = gateway.openSession("alice", PASSWORD).getPrincipal();
 
       assertEquals(roles, principal.getRoles());
       assertTrue(principal.getAuthorities().isEmpty());
@@ -276,7 +255,7 @@ class BBjAdminGatewayTest {
       when(permissions.getBoolean("admin-access")).thenReturn(true);
       when(permissions.getBoolean("server-config")).thenReturn(true);
 
-      BBjPrincipal principal = gateway.openSession("alice", PASSWORD, null).getPrincipal();
+      BBjPrincipal principal = gateway.openSession("alice", PASSWORD).getPrincipal();
 
       assertEquals(Set.of("admin-access", "server-config"), principal.getAuthorities());
       verify(admin, times(1)).getSingleUserPermissions(TOKEN);
@@ -290,7 +269,7 @@ class BBjAdminGatewayTest {
       when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
       when(permissions.getBoolean(anyString())).thenReturn(false);
 
-      BBjPrincipal principal = gateway.openSession("alice", PASSWORD, null).getPrincipal();
+      BBjPrincipal principal = gateway.openSession("alice", PASSWORD).getPrincipal();
 
       assertEquals(Set.of(), principal.getAuthorities());
     }
@@ -302,7 +281,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenReturn("alice");
       when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
 
-      gateway.openSession("alice", PASSWORD, null);
+      gateway.openSession("alice", PASSWORD);
 
       factory.verify(() -> BBjAdminFactory.getAuthToken(loopback, 2002, false, 10000, "alice",
           PASSWORD, Locale.ENGLISH, null, null, 30L, Map.of()));
@@ -311,55 +290,7 @@ class BBjAdminGatewayTest {
       factory.verifyNoMoreInteractions();
     }
 
-    @Test
-    void shouldSignInWithTheCodeAndKeepTheRenewedToken() throws Exception {
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      setCodeAdmin(codeAdmin);
-      setAdmin(TOKEN);
-      when(admin.getUser()).thenReturn("Alice");
-      when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of("Admins")));
 
-      BBjSession session = gateway.openSession("alice", PASSWORD, CODE);
-
-      assertEquals(TOKEN, session.getToken());
-      assertEquals(NOW.plusSeconds(30 * 60), session.getExpiresAt());
-      assertEquals("Alice", session.getPrincipal().getUserName());
-      assertEquals(Set.of("Admins"), session.getPrincipal().getRoles());
-      verify(codeAdmin, times(1)).renewToken(CODE_TOKEN, 30L);
-      verify(codeAdmin, times(1)).release();
-      verify(codeAdmin, never()).getUser();
-      verify(admin, times(1)).getSingleUserPermissions(TOKEN);
-      verify(admin, times(1)).release();
-      factory.verify(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, false, 10000, "alice",
-          PASSWORD, Locale.ENGLISH, null, null, CODE));
-      factory.verify(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, false, 10000, TOKEN, null,
-          Locale.ENGLISH, null, null));
-      factory.verifyNoMoreInteractions();
-    }
-
-    @Test
-    void shouldSignInWithTheCodeWithTheConfiguredValues() throws Exception {
-      BBjSecurityConfigurationProperties properties =
-          new BBjSecurityConfigurationProperties(ConfigFactory.empty());
-      properties.setAdminPort(2003);
-      properties.setTokenMinutes(45);
-      BBjAdminGateway configured = new BBjAdminGateway(properties, clock);
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      when(codeAdmin.getTokenValue()).thenReturn(CODE_TOKEN);
-      when(codeAdmin.renewToken(CODE_TOKEN, 45L)).thenReturn(TOKEN);
-      factory.when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2003, false, 10000, "alice",
-          PASSWORD, Locale.ENGLISH, null, null, CODE)).thenReturn(codeAdmin);
-      factory.when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2003, false, 10000, TOKEN, null,
-          Locale.ENGLISH, null, null)).thenReturn(admin);
-      when(admin.getUser()).thenReturn("alice");
-      when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
-
-      BBjSession session = configured.openSession("alice", PASSWORD, CODE);
-
-      assertEquals(TOKEN, session.getToken());
-      assertEquals(NOW.plusSeconds(45 * 60), session.getExpiresAt());
-      verify(codeAdmin, times(1)).release();
-    }
 
     @Test
     void shouldSignInOverSslWithTheTruststore() throws Exception {
@@ -377,7 +308,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenReturn("alice");
       when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
 
-      BBjSession session = configured.openSession("alice", PASSWORD, null);
+      BBjSession session = configured.openSession("alice", PASSWORD);
 
       assertEquals(TOKEN, session.getToken());
       factory.verify(() -> BBjAdminFactory.getAuthToken(loopback, 2002, true, 10000, "alice",
@@ -387,79 +318,7 @@ class BBjAdminGatewayTest {
       factory.verifyNoMoreInteractions();
     }
 
-    @Test
-    void shouldSignInWithTheCodeOverSslWithTheTruststoreAndTheTimeout() throws Exception {
-      BBjSecurityConfigurationProperties properties =
-          new BBjSecurityConfigurationProperties(ConfigFactory.empty());
-      properties.setAdminSsl(true);
-      properties.setAdminTruststore(TRUSTSTORE);
-      properties.setAdminTruststorePassword(TRUSTSTORE_PASSWORD);
-      properties.setAdminTimeoutSeconds(7);
-      BBjAdminGateway configured = new BBjAdminGateway(properties, clock);
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      when(codeAdmin.getTokenValue()).thenReturn(CODE_TOKEN);
-      when(codeAdmin.renewToken(CODE_TOKEN, 30L)).thenReturn(TOKEN);
-      factory.when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, true, 7000, "alice", PASSWORD,
-          Locale.ENGLISH, TRUSTSTORE, TRUSTSTORE_PASSWORD, CODE)).thenReturn(codeAdmin);
-      factory.when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, true, 7000, TOKEN, null,
-          Locale.ENGLISH, TRUSTSTORE, TRUSTSTORE_PASSWORD)).thenReturn(admin);
-      when(admin.getUser()).thenReturn("alice");
-      when(admin.getSecurityGroupNames()).thenReturn(createGroupNames(List.of()));
 
-      BBjSession session = configured.openSession("alice", PASSWORD, CODE);
-
-      assertEquals(TOKEN, session.getToken());
-      verify(codeAdmin, times(1)).release();
-      factory.verify(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, true, 7000, "alice",
-          PASSWORD, Locale.ENGLISH, TRUSTSTORE, TRUSTSTORE_PASSWORD, CODE));
-      factory.verify(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, true, 7000, TOKEN, null,
-          Locale.ENGLISH, TRUSTSTORE, TRUSTSTORE_PASSWORD));
-      factory.verifyNoMoreInteractions();
-    }
-
-    @ParameterizedTest
-    @MethodSource("com.webforj.bbj.security.BBjAdminGatewayTest#getCodeSignInFailures")
-    void shouldClassifyFailureOfTheSignInWithCode(Throwable cause, Kind kind) {
-      setCodeAdminFailure(cause);
-
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(kind, failure.getKind());
-      factory.verify(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, false, 10000, TOKEN, null,
-          Locale.ENGLISH, null, null), never());
-    }
-
-    @ParameterizedTest
-    @MethodSource("com.webforj.bbj.security.BBjAdminGatewayTest#getGroupNameFailures")
-    void shouldReleaseTheCodeConnectionWhenTheTokenCannotBeRenewed(Throwable cause, Kind kind)
-        throws Exception {
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      setCodeAdmin(codeAdmin);
-      when(codeAdmin.renewToken(CODE_TOKEN, 30L)).thenThrow(cause);
-
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(kind, failure.getKind());
-      verify(codeAdmin, times(1)).release();
-      factory.verify(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, false, 10000, TOKEN, null,
-          Locale.ENGLISH, null, null), never());
-    }
-
-    @Test
-    void shouldHideThePasswordTheCodeAndTheTokenWhenTheTokenCannotBeRenewed() throws Exception {
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      setCodeAdmin(codeAdmin);
-      when(codeAdmin.renewToken(CODE_TOKEN, 30L)).thenThrow(
-          new BBjAdminException("bad " + PASSWORD + " and " + CODE + " and " + CODE_TOKEN));
-
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(UNAVAILABLE + "BBjAdminException: bad *** and *** and ***",
-          failure.getMessage());
-    }
 
     @Test
     void shouldCreateTheGatewayWithTheSystemClock() {
@@ -607,14 +466,45 @@ class BBjAdminGatewayTest {
     void shouldRefuseNullUserName() {
       String password = PASSWORD;
 
-      assertThrows(NullPointerException.class, () -> gateway.openSession(null, password, null));
+      assertThrows(NullPointerException.class, () -> gateway.openSession(null, password));
     }
 
     @Test
     void shouldRefuseNullPassword() {
       String userName = "alice";
 
-      assertThrows(NullPointerException.class, () -> gateway.openSession(userName, null, null));
+      assertThrows(NullPointerException.class, () -> gateway.openSession(userName, null));
+    }
+
+    @Test
+    void shouldRefuseNullChallengeToken() {
+      String challengeToken = null;
+
+      assertThrows(NullPointerException.class,
+          () -> gateway.completeChallenge(challengeToken, CODE));
+    }
+
+    @Test
+    void shouldRefuseNullCode() {
+      String code = null;
+
+      assertThrows(NullPointerException.class,
+          () -> gateway.completeChallenge("challenge-token", code));
+    }
+
+    @Test
+    void shouldRefuseNullChallengeTokenForResend() {
+      String challengeToken = null;
+
+      assertThrows(NullPointerException.class, () -> gateway.resendCode(challengeToken));
+    }
+
+    @Test
+    void shouldRefuseNullUserNameForPasswordReset() {
+      String userName = null;
+
+      assertThrows(NullPointerException.class,
+          () -> gateway.requestPasswordReset(userName, "https://app.example.com/reset"));
     }
 
     @Test
@@ -717,8 +607,8 @@ class BBjAdminGatewayTest {
       properties.setAdminHost("no such host.invalid");
       BBjAdminGateway unresolved = new BBjAdminGateway(properties, clock);
 
-      BBjAdminFailure failure = assertThrows(BBjAdminFailure.class,
-          () -> unresolved.openSession("alice", PASSWORD, null));
+      BBjAdminFailure failure =
+          assertThrows(BBjAdminFailure.class, () -> unresolved.openSession("alice", PASSWORD));
 
       assertEquals(Kind.UNAVAILABLE, failure.getKind());
     }
@@ -765,17 +655,6 @@ class BBjAdminGatewayTest {
       assertFalse(failure.toString().contains(PASSWORD));
     }
 
-    @Test
-    void shouldReplaceThePasswordAndTheCodeOfRefusedCode() {
-      setCodeAdminFailure(new BBjAdminException(WRONG_CODE_TEXT + " " + PASSWORD + " " + CODE));
-
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(Kind.INVALID_CODE, failure.getKind());
-      assertEquals("BBj Admin API refused the 2-factor code: BBjAdminException: " + WRONG_CODE_TEXT
-          + " *** ***", failure.getMessage());
-    }
 
     @Test
     void shouldReplaceTheTruststorePasswordWhenTheSignInFails() {
@@ -790,30 +669,12 @@ class BBjAdminGatewayTest {
               Locale.ENGLISH, TRUSTSTORE, TRUSTSTORE_PASSWORD, 30L, Map.of()))
           .thenThrow(new BBjAdminException("keystore " + TRUSTSTORE_PASSWORD + " refused"));
 
-      BBjAdminFailure failure = assertThrows(BBjAdminFailure.class,
-          () -> configured.openSession("alice", PASSWORD, null));
+      BBjAdminFailure failure =
+          assertThrows(BBjAdminFailure.class, () -> configured.openSession("alice", PASSWORD));
 
       assertEquals(UNAVAILABLE + "BBjAdminException: keystore *** refused", failure.getMessage());
     }
 
-    @Test
-    void shouldReplaceTheTruststorePasswordWhenTheSignInWithCodeFails() {
-      BBjSecurityConfigurationProperties properties =
-          new BBjSecurityConfigurationProperties(ConfigFactory.empty());
-      properties.setAdminSsl(true);
-      properties.setAdminTruststore(TRUSTSTORE);
-      properties.setAdminTruststorePassword(TRUSTSTORE_PASSWORD);
-      BBjAdminGateway configured = new BBjAdminGateway(properties, clock);
-      factory
-          .when(() -> BBjAdminFactory.getBBjAdmin(loopback, 2002, true, 10000, "alice", PASSWORD,
-              Locale.ENGLISH, TRUSTSTORE, TRUSTSTORE_PASSWORD, CODE))
-          .thenThrow(new BBjAdminException("keystore " + TRUSTSTORE_PASSWORD + " refused"));
-
-      BBjAdminFailure failure = assertThrows(BBjAdminFailure.class,
-          () -> configured.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(UNAVAILABLE + "BBjAdminException: keystore *** refused", failure.getMessage());
-    }
 
     @Test
     void shouldReplaceTheTruststorePasswordWhenTheCallWithTheTokenFails() {
@@ -950,7 +811,7 @@ class BBjAdminGatewayTest {
           .thenThrow(new BBjAdminException("Server failed login: Authentication token is expired"));
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(Kind.TOKEN_REJECTED, failure.getKind());
       verify(admin, times(2)).release();
@@ -964,7 +825,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenThrow(cause);
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(kind, failure.getKind());
       verify(admin, times(1)).invalidateToken(TOKEN);
@@ -976,7 +837,7 @@ class BBjAdminGatewayTest {
       doThrow(new BBjAdminException("end failed")).when(admin).invalidateToken(TOKEN);
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(UNAVAILABLE + "IllegalStateException: boom", failure.getMessage());
       verify(admin, times(1)).invalidateToken(TOKEN);
@@ -987,7 +848,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenThrow(new BBjAdminException("bad " + TOKEN + " and " + PASSWORD));
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(UNAVAILABLE + "BBjAdminException: bad *** and ***", failure.getMessage());
       assertTrue(records.stream().noneMatch(it -> String.valueOf(it.getMessage()).contains(TOKEN)
@@ -1003,7 +864,7 @@ class BBjAdminGatewayTest {
       when(admin.getUser()).thenThrow(new IllegalStateException("boom"));
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(Kind.UNAVAILABLE, failure.getKind());
       verify(admin, times(2)).release();
@@ -1017,7 +878,7 @@ class BBjAdminGatewayTest {
       when(admin.getSecurityGroupNames()).thenThrow(cause);
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(kind, failure.getKind());
       verify(admin, times(2)).release();
@@ -1031,7 +892,7 @@ class BBjAdminGatewayTest {
           .thenThrow(new BBjAdminException("bad " + TOKEN + " and " + PASSWORD));
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(UNAVAILABLE + "BBjAdminException: bad *** and ***", failure.getMessage());
       assertTrue(records.stream().noneMatch(it -> String.valueOf(it.getMessage()).contains(TOKEN)
@@ -1047,7 +908,7 @@ class BBjAdminGatewayTest {
       when(permissions.getBoolean(anyString())).thenThrow(cause);
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(kind, failure.getKind());
       verify(admin, times(2)).release();
@@ -1062,7 +923,7 @@ class BBjAdminGatewayTest {
           .thenThrow(new BBjAdminException("bad " + TOKEN + " and " + PASSWORD));
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(UNAVAILABLE + "BBjAdminException: bad *** and ***", failure.getMessage());
       assertTrue(records.stream().noneMatch(it -> String.valueOf(it.getMessage()).contains(TOKEN)
@@ -1075,59 +936,13 @@ class BBjAdminGatewayTest {
           Locale.ENGLISH, null, null)).thenThrow(new BBjAdminException("host " + TOKEN));
 
       BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, null));
+          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD));
 
       assertEquals(Kind.UNAVAILABLE, failure.getKind());
       assertEquals(UNAVAILABLE + "BBjAdminException: host ***", failure.getMessage());
     }
 
-    @ParameterizedTest
-    @MethodSource("com.webforj.bbj.security.BBjAdminGatewayTest#getGroupNameFailures")
-    void shouldReleaseEachConnectionAndNotWarnWhenTheCodeTokenCannotBeRead(Throwable cause,
-        Kind kind) throws Exception {
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      setCodeAdmin(codeAdmin);
-      when(admin.getUser()).thenThrow(cause);
 
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(kind, failure.getKind());
-      verify(codeAdmin, times(1)).release();
-      verify(admin, times(2)).release();
-      assertTrue(records.stream().noneMatch(it -> it.getLevel() == Level.WARNING));
-    }
-
-    @Test
-    void shouldPreferTheRefusedLoginPrefixWhenTheCodeTokenCannotBeRead() throws Exception {
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      setCodeAdmin(codeAdmin);
-      when(admin.getUser()).thenThrow(new BBjAdminException(
-          "Server failed login: Authentication failed. Invalid username/password."));
-
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(Kind.TOKEN_REJECTED, failure.getKind());
-    }
-
-    @Test
-    void shouldHideThePasswordTheCodeAndTheTokenWhenTheCodeTokenCannotBeRead() throws Exception {
-      BBjAdminBase codeAdmin = mock(BBjAdminBase.class);
-      setCodeAdmin(codeAdmin);
-      when(admin.getUser())
-          .thenThrow(new BBjAdminException("bad " + TOKEN + " and " + PASSWORD + " and " + CODE));
-
-      BBjAdminFailure failure =
-          assertThrows(BBjAdminFailure.class, () -> gateway.openSession("alice", PASSWORD, CODE));
-
-      assertEquals(UNAVAILABLE + "BBjAdminException: bad *** and *** and ***",
-          failure.getMessage());
-      assertTrue(records.stream()
-          .noneMatch(it -> String.valueOf(it.getMessage()).contains(TOKEN)
-              || String.valueOf(it.getMessage()).contains(PASSWORD)
-              || String.valueOf(it.getMessage()).contains(CODE)));
-    }
 
     @ParameterizedTest
     @MethodSource("com.webforj.bbj.security.BBjAdminGatewayTest#getGroupNameFailures")

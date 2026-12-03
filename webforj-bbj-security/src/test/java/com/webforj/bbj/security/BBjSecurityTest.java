@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -21,9 +20,12 @@ import static org.mockito.Mockito.when;
 import com.webforj.bbj.security.model.BBjLoginStatus;
 import com.webforj.bbj.security.model.BBjPermissions;
 import com.webforj.bbj.security.model.BBjPrincipal;
+import com.webforj.bbj.security.model.BBjTwoFactorChallenge;
+import com.webforj.bbj.security.model.BBjTwoFactorMethod;
 import com.webforj.component.login.Login;
 import com.webforj.component.login.event.LoginSubmitEvent;
 import com.webforj.environment.ObjectTable;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -120,6 +122,28 @@ class BBjSecurityTest {
     }
 
     @Test
+    void shouldGiveNoPendingChallenge() {
+      assertEquals(Optional.empty(), BBjSecurity.getPendingChallenge());
+    }
+
+    @Test
+    void shouldGiveUnavailableForResendCode() {
+      assertEquals(BBjLoginStatus.UNAVAILABLE, BBjSecurity.resendCode());
+    }
+
+    @Test
+    void shouldGiveFalseForPasswordReset() {
+      assertFalse(BBjSecurity.requestPasswordReset("alice"));
+    }
+
+    @Test
+    void shouldRejectNullUserNameForPasswordReset() {
+      String userName = null;
+
+      assertThrows(NullPointerException.class, () -> BBjSecurity.requestPasswordReset(userName));
+    }
+
+    @Test
     void shouldRejectNullCode() {
       String code = null;
 
@@ -182,7 +206,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldReturnTheStatusOfTheServiceForUserNameAndPassword() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.AUTHENTICATED);
 
       assertEquals(BBjLoginStatus.AUTHENTICATED, BBjSecurity.login("alice", "pw"));
     }
@@ -194,39 +218,39 @@ class BBjSecurityTest {
       when(event.getPassword()).thenReturn("pw");
       var mockLogin = mock(Login.class);
       when(event.getComponent()).thenReturn(mockLogin);
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
 
       assertEquals(BBjLoginStatus.INVALID_CREDENTIALS, BBjSecurity.login(event));
     }
 
     @Test
     void shouldOpenTheTargetLocationOnAuthenticatedForUserNameAndPassword() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.AUTHENTICATED);
 
       BBjSecurity.login("alice", "pw");
 
       InOrder order = inOrder(service);
-      order.verify(service).login("alice", "pw", null);
+      order.verify(service).login("alice", "pw");
       order.verify(service).openTargetLocation();
     }
 
     @ParameterizedTest
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithoutProvider")
-    void shouldOpenTheCodeLocationAfterKeepingThePendingSignIn(
+    void shouldOpenTheCodeLocationAfterTheSignIn(
         Function<LoginSubmitEvent, BBjLoginStatus> signIn) {
       LoginSubmitEvent event = mock(LoginSubmitEvent.class);
       when(event.getUsername()).thenReturn("alice");
       when(event.getPassword()).thenReturn("pw");
       var mockLogin = mock(Login.class);
       when(event.getComponent()).thenReturn(mockLogin);
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
       when(service.hasCodeLocation()).thenReturn(true);
 
       BBjLoginStatus status = signIn.apply(event);
 
       assertEquals(BBjLoginStatus.TWO_FACTOR_REQUIRED, status);
       InOrder order = inOrder(service);
-      order.verify(service).savePendingLogin("alice", "pw");
+      order.verify(service).login("alice", "pw");
       order.verify(service).openCodeLocation();
     }
 
@@ -234,7 +258,7 @@ class BBjSecurityTest {
     @EnumSource(value = BBjLoginStatus.class, mode = EnumSource.Mode.EXCLUDE,
         names = {"TWO_FACTOR_REQUIRED", "CODE_EXPIRED"})
     void shouldNotOpenTheCodeLocationOtherwiseForUserNameAndPassword(BBjLoginStatus status) {
-      when(service.login("alice", "pw", null)).thenReturn(status);
+      when(service.login("alice", "pw")).thenReturn(status);
 
       BBjSecurity.login("alice", "pw");
 
@@ -253,7 +277,7 @@ class BBjSecurityTest {
     @ParameterizedTest
     @EnumSource(value = BBjLoginStatus.class, names = {"INVALID_CREDENTIALS", "UNAVAILABLE"})
     void shouldNotOpenTheTargetLocationOtherwiseForUserNameAndPassword(BBjLoginStatus status) {
-      when(service.login("alice", "pw", null)).thenReturn(status);
+      when(service.login("alice", "pw")).thenReturn(status);
 
       BBjSecurity.login("alice", "pw");
 
@@ -296,36 +320,35 @@ class BBjSecurityTest {
       verify(service).clearPending();
     }
 
-    @ParameterizedTest
-    @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithoutProvider")
-    void shouldKeepPendingSignInWhenCodeIsRequired(
-        Function<LoginSubmitEvent, BBjLoginStatus> signIn) {
-      LoginSubmitEvent event = mock(LoginSubmitEvent.class);
-      when(event.getUsername()).thenReturn("alice");
-      when(event.getPassword()).thenReturn("pw");
-      var mockLogin = mock(Login.class);
-      when(event.getComponent()).thenReturn(mockLogin);
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+    @Test
+    void shouldReturnThePendingChallengeOfTheService() {
+      BBjTwoFactorChallenge challenge = new BBjTwoFactorChallenge(BBjTwoFactorMethod.EMAIL,
+          Instant.parse("2026-01-01T12:05:00Z"), 5);
+      when(service.getPendingChallenge()).thenReturn(Optional.of(challenge));
 
-      signIn.apply(event);
-
-      verify(service).savePendingLogin("alice", "pw");
+      assertEquals(Optional.of(challenge), BBjSecurity.getPendingChallenge());
     }
 
     @ParameterizedTest
-    @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithoutProvider")
-    void shouldKeepNoPendingSignInOtherwise(Function<LoginSubmitEvent, BBjLoginStatus> signIn) {
-      LoginSubmitEvent event = mock(LoginSubmitEvent.class);
-      when(event.getUsername()).thenReturn("alice");
-      when(event.getPassword()).thenReturn("pw");
-      var mockLogin = mock(Login.class);
-      when(event.getComponent()).thenReturn(mockLogin);
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
+    @EnumSource(BBjLoginStatus.class)
+    void shouldReturnTheStatusOfTheServiceForResendCodeWithoutOpeningLocation(
+        BBjLoginStatus status) {
+      when(service.resendCode()).thenReturn(status);
 
-      signIn.apply(event);
-
-      verify(service, never()).savePendingLogin(any(), any());
+      assertEquals(status, BBjSecurity.resendCode());
+      verify(service, never()).openTargetLocation();
+      verify(service, never()).openCodeLocation();
     }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldReturnTheResultOfTheServiceForPasswordReset(boolean accepted) {
+      when(service.requestPasswordReset("alice")).thenReturn(accepted);
+
+      assertEquals(accepted, BBjSecurity.requestPasswordReset("alice"));
+    }
+
+
 
     @Test
     void shouldSignOutThroughTheService() {
@@ -438,7 +461,7 @@ class BBjSecurityTest {
       when(event.getComponent()).thenReturn(login);
       when(event.getUsername()).thenReturn("alice");
       when(event.getPassword()).thenReturn("pw");
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.AUTHENTICATED);
     }
 
     @Test
@@ -447,7 +470,7 @@ class BBjSecurityTest {
 
       InOrder order = inOrder(login, service);
       order.verify(login).setError(false);
-      order.verify(service).login("alice", "pw", null);
+      order.verify(service).login("alice", "pw");
     }
 
     @Test
@@ -457,7 +480,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldSetTheErrorAndEnableTheFormOnInvalidCredentials() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
 
       BBjSecurity.login(event);
 
@@ -484,7 +507,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldCloseTheFormWithoutEnablingItWhenTheCodeLocationIsOpened() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
       when(service.hasCodeLocation()).thenReturn(true);
 
       BBjSecurity.login(event);
@@ -498,7 +521,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldEnableTheFormWhenNoCodeLocationIsConfigured() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
 
       BBjSecurity.login(event);
 
@@ -508,7 +531,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldEnableTheFormOnInvalidCredentialsWhenCodeLocationIsConfigured() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.INVALID_CREDENTIALS);
       when(service.hasCodeLocation()).thenReturn(true);
 
       BBjSecurity.login(event);
@@ -521,7 +544,7 @@ class BBjSecurityTest {
     @ParameterizedTest
     @EnumSource(value = BBjLoginStatus.class, names = {"INVALID_CREDENTIALS", "UNAVAILABLE"})
     void shouldNotOpenTheTargetLocationOtherwise(BBjLoginStatus status) {
-      when(service.login("alice", "pw", null)).thenReturn(status);
+      when(service.login("alice", "pw")).thenReturn(status);
 
       BBjSecurity.login(event);
 
@@ -529,9 +552,21 @@ class BBjSecurityTest {
     }
 
     @Test
+    void shouldEnableTheFormWithoutErrorWhenCodeChecksAreThrottled() {
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.THROTTLED);
+
+      BBjLoginStatus status = BBjSecurity.login(event);
+
+      assertEquals(BBjLoginStatus.THROTTLED, status);
+      verify(login, never()).setError(true);
+      verify(login).setEnabled(true);
+      verify(login, never()).close();
+    }
+
+    @Test
     void shouldEnableTheFormAndRethrowWhenTheServiceThrows() {
       IllegalStateException failure = new IllegalStateException("not available");
-      when(service.login("alice", "pw", null)).thenThrow(failure);
+      when(service.login("alice", "pw")).thenThrow(failure);
 
       IllegalStateException thrown =
           assertThrows(IllegalStateException.class, () -> BBjSecurity.login(event));
@@ -563,7 +598,7 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldNotAskForCodeWhenNoneIsRequired(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.AUTHENTICATED);
 
       BBjLoginStatus status = signIn.apply(event, provider);
 
@@ -575,8 +610,8 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldSignInWithTheCodeOfTheFirstAsk(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
-      when(service.login("alice", "pw", "111111")).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.AUTHENTICATED);
       when(provider.apply(false)).thenReturn("111111");
 
       BBjLoginStatus status = signIn.apply(event, provider);
@@ -591,9 +626,9 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldAskAgainAfterRefusedCode(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
-      when(service.login("alice", "pw", "111111")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
-      when(service.login("alice", "pw", "222222")).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("222222")).thenReturn(BBjLoginStatus.AUTHENTICATED);
       when(provider.apply(false)).thenReturn("111111");
       when(provider.apply(true)).thenReturn("222222");
 
@@ -601,28 +636,31 @@ class BBjSecurityTest {
 
       assertEquals(BBjLoginStatus.AUTHENTICATED, status);
       InOrder order = inOrder(provider, service);
-      order.verify(service).login("alice", "pw", null);
+      order.verify(service).login("alice", "pw");
       order.verify(provider).apply(false);
-      order.verify(service).login("alice", "pw", "111111");
+      order.verify(service).sendCode("111111");
       order.verify(provider).apply(true);
-      order.verify(service).login("alice", "pw", "222222");
+      order.verify(service).sendCode("222222");
       order.verify(service).openTargetLocation();
     }
 
     @ParameterizedTest
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
-    void shouldStopAfterFiveRefusedCodes(
+    void shouldStopWhenTheChallengeEnds(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login(eq("alice"), eq("pw"), any()))
-          .thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED,
+          BBjLoginStatus.TWO_FACTOR_REQUIRED, BBjLoginStatus.TWO_FACTOR_REQUIRED,
+          BBjLoginStatus.TWO_FACTOR_REQUIRED, BBjLoginStatus.CODE_EXPIRED);
       when(provider.apply(anyBoolean())).thenReturn("111111", "111111", "111111", "111111",
           "111111", "111111", null);
 
       BBjLoginStatus status = signIn.apply(event, provider);
 
-      assertEquals(BBjLoginStatus.TWO_FACTOR_REQUIRED, status);
+      assertEquals(BBjLoginStatus.CODE_EXPIRED, status);
       verify(provider, times(5)).apply(anyBoolean());
-      verify(service, times(6)).login(any(), any(), any());
+      verify(service, times(1)).login(any(), any());
+      verify(service, times(5)).sendCode(any());
       verify(service, never()).openTargetLocation();
     }
 
@@ -630,13 +668,13 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldStopWhenTheProviderGivesNoCode(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
 
       BBjLoginStatus status = signIn.apply(event, provider);
 
       assertEquals(BBjLoginStatus.TWO_FACTOR_REQUIRED, status);
       verify(provider, times(1)).apply(false);
-      verify(service, times(1)).login(any(), any(), any());
+      verify(service, times(1)).login(any(), any());
       verify(service, never()).openTargetLocation();
     }
 
@@ -644,14 +682,14 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldStopWhenTheProviderGivesBlankCode(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
       when(provider.apply(false)).thenReturn("  ");
 
       BBjLoginStatus status = signIn.apply(event, provider);
 
       assertEquals(BBjLoginStatus.TWO_FACTOR_REQUIRED, status);
       verify(provider, times(1)).apply(false);
-      verify(service, times(1)).login(any(), any(), any());
+      verify(service, times(1)).login(any(), any());
       verify(service, never()).openTargetLocation();
     }
 
@@ -659,8 +697,8 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldStopAskingWhenTheSignInIsUnavailable(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
-      when(service.login("alice", "pw", "111111")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED)
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED)
           .thenReturn(BBjLoginStatus.UNAVAILABLE);
       when(provider.apply(false)).thenReturn("111111");
       when(provider.apply(true)).thenReturn("111111");
@@ -670,7 +708,8 @@ class BBjSecurityTest {
       assertEquals(BBjLoginStatus.UNAVAILABLE, status);
       verify(provider, times(1)).apply(false);
       verify(provider, times(1)).apply(true);
-      verify(service, times(3)).login(any(), any(), any());
+      verify(service, times(1)).login(any(), any());
+      verify(service, times(2)).sendCode(any());
       verify(service, never()).openTargetLocation();
     }
 
@@ -678,12 +717,12 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithoutProvider")
     void shouldEndAsTwoFactorRequiredWithoutProvider(
         Function<LoginSubmitEvent, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
 
       BBjLoginStatus status = signIn.apply(event);
 
       assertEquals(BBjLoginStatus.TWO_FACTOR_REQUIRED, status);
-      verify(service, times(1)).login(any(), any(), any());
+      verify(service, times(1)).login(any(), any());
       verify(service, never()).openTargetLocation();
     }
 
@@ -691,18 +730,18 @@ class BBjSecurityTest {
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldKeepNoPendingSignInWhenTheProviderGivesNoCode(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
 
       signIn.apply(event, provider);
 
-      verify(service, never()).savePendingLogin(any(), any());
+      verify(service).clearPending();
     }
 
     @ParameterizedTest
     @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
     void shouldNeverOpenTheCodeLocationWithProvider(
         BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
       when(service.hasCodeLocation()).thenReturn(true);
 
       signIn.apply(event, provider);
@@ -712,7 +751,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldEnableTheFormWithProviderWhenCodeLocationIsConfigured() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
       when(service.hasCodeLocation()).thenReturn(true);
 
       BBjSecurity.login(event, provider);
@@ -723,7 +762,7 @@ class BBjSecurityTest {
 
     @Test
     void shouldEnableTheFormWithoutErrorWhenNoCodeIsGiven() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
 
       BBjSecurity.login(event, provider);
 
@@ -734,8 +773,8 @@ class BBjSecurityTest {
 
     @Test
     void shouldCloseTheFormWithoutEnablingItAfterCorrectCode() {
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
-      when(service.login("alice", "pw", "111111")).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.AUTHENTICATED);
       when(provider.apply(false)).thenReturn("111111");
 
       BBjSecurity.login(event, provider);
@@ -750,7 +789,7 @@ class BBjSecurityTest {
     @Test
     void shouldEnableTheFormAndRethrowWhenTheProviderThrows() {
       IllegalStateException failure = new IllegalStateException("dialog closed");
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
       when(provider.apply(false)).thenThrow(failure);
 
       IllegalStateException thrown =
@@ -760,11 +799,50 @@ class BBjSecurityTest {
       verify(login).setEnabled(true);
     }
 
+    @ParameterizedTest
+    @MethodSource("com.webforj.bbj.security.BBjSecurityTest#getSignInsWithProvider")
+    void shouldKeepNoPendingChallengeAfterSuccess(
+        BiFunction<LoginSubmitEvent, Function<Boolean, String>, BBjLoginStatus> signIn) {
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.AUTHENTICATED);
+      when(provider.apply(false)).thenReturn("111111");
+
+      signIn.apply(event, provider);
+
+      InOrder order = inOrder(service);
+      order.verify(service).sendCode("111111");
+      order.verify(service).clearPending();
+    }
+
+    @Test
+    void shouldKeepNoPendingChallengeWhenTheProviderThrows() {
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(provider.apply(false)).thenThrow(new IllegalStateException("dialog closed"));
+
+      assertThrows(IllegalStateException.class, () -> BBjSecurity.login(event, provider));
+
+      verify(service).clearPending();
+    }
+
+    @Test
+    void shouldEnableTheFormWithoutErrorWhenTheCodeStepIsThrottled() {
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenReturn(BBjLoginStatus.THROTTLED);
+      when(provider.apply(false)).thenReturn("111111");
+
+      BBjLoginStatus status = BBjSecurity.login(event, provider);
+
+      assertEquals(BBjLoginStatus.THROTTLED, status);
+      verify(provider, times(1)).apply(anyBoolean());
+      verify(login, never()).setError(true);
+      verify(login).setEnabled(true);
+    }
+
     @Test
     void shouldEnableTheFormAndRethrowWhenTheSignInWithTheCodeThrows() {
       IllegalStateException failure = new IllegalStateException("not available");
-      when(service.login("alice", "pw", null)).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
-      when(service.login("alice", "pw", "111111")).thenThrow(failure);
+      when(service.login("alice", "pw")).thenReturn(BBjLoginStatus.TWO_FACTOR_REQUIRED);
+      when(service.sendCode("111111")).thenThrow(failure);
       when(provider.apply(false)).thenReturn("111111");
 
       IllegalStateException thrown =

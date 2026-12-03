@@ -18,6 +18,8 @@ import static org.mockito.Mockito.when;
 import com.webforj.Environment;
 import com.webforj.bbj.security.model.BBjPrincipal;
 import com.webforj.bbj.security.model.BBjSession;
+import com.webforj.bbj.security.model.BBjTwoFactorChallenge;
+import com.webforj.bbj.security.model.BBjTwoFactorMethod;
 import jakarta.servlet.http.HttpSession;
 import java.time.Clock;
 import java.time.Instant;
@@ -39,6 +41,7 @@ import org.mockito.MockedStatic;
 
 class BBjSecurityStoreTest {
   private static final String SESSION_KEY = "webforj-bbj-session";
+  private static final String CHALLENGE_KEY = "webforj-bbj-challenge";
   private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
   private MockedStatic<Environment> environmentMock;
@@ -46,6 +49,7 @@ class BBjSecurityStoreTest {
   private Map<String, Object> attributes;
   private BBjSecurityStore store;
   private BBjSession session;
+  private BBjPendingChallenge pending;
 
   @BeforeEach
   @SuppressWarnings("unchecked")
@@ -70,6 +74,8 @@ class BBjSecurityStoreTest {
     store = new BBjSecurityStore(Clock.fixed(NOW, ZoneOffset.UTC));
     session = new BBjSession(new BBjPrincipal("alice", Set.of("ADMIN"), Set.of("read")),
         "token-secret-123", NOW.plusSeconds(3600));
+    pending = new BBjPendingChallenge("challenge-secret-456",
+        new BBjTwoFactorChallenge(BBjTwoFactorMethod.TOTP, NOW.plusSeconds(300), 5));
   }
 
   @AfterEach
@@ -163,6 +169,64 @@ class BBjSecurityStoreTest {
   }
 
   @Nested
+  class PendingChallenge {
+
+    @Test
+    void shouldKeepTheChallengeInTheHttpSession() {
+      store.savePendingChallenge(pending);
+
+      assertSame(pending, attributes.get(CHALLENGE_KEY));
+    }
+
+    @Test
+    void shouldReadTheSavedChallenge() {
+      attributes.put(CHALLENGE_KEY, pending);
+
+      assertSame(pending, store.readPendingChallenge().orElseThrow());
+    }
+
+    @Test
+    void shouldReadNoChallengeWhenNothingIsStored() {
+      assertTrue(store.readPendingChallenge().isEmpty());
+    }
+
+    @ParameterizedTest
+    @MethodSource("expiries")
+    void shouldRemoveAnExpiredChallenge(Instant expiresAt) {
+      attributes.put(CHALLENGE_KEY, new BBjPendingChallenge("challenge-old",
+          new BBjTwoFactorChallenge(BBjTwoFactorMethod.EMAIL, expiresAt, 5)));
+
+      assertTrue(store.readPendingChallenge().isEmpty());
+
+      assertFalse(attributes.containsKey(CHALLENGE_KEY));
+    }
+
+    @Test
+    void shouldRemoveValueThatIsNotChallenge() {
+      attributes.put(CHALLENGE_KEY, "not a challenge");
+
+      assertTrue(store.readPendingChallenge().isEmpty());
+
+      assertFalse(attributes.containsKey(CHALLENGE_KEY));
+    }
+
+    @Test
+    void shouldRemoveTheChallengeAndKeepTheSession() {
+      attributes.put(CHALLENGE_KEY, pending);
+      attributes.put(SESSION_KEY, session);
+
+      store.clearPendingChallenge();
+
+      assertFalse(attributes.containsKey(CHALLENGE_KEY));
+      assertSame(session, attributes.get(SESSION_KEY));
+    }
+
+    private static Stream<Arguments> expiries() {
+      return Stream.of(Arguments.of(NOW), Arguments.of(NOW.minusSeconds(1)));
+    }
+  }
+
+  @Nested
   class Availability {
 
     @Test
@@ -214,6 +278,34 @@ class BBjSecurityStoreTest {
       when(environment.getSessionAccessor()).thenReturn(accessor);
 
       assertDoesNotThrow(store::clearSession);
+    }
+
+    @ParameterizedTest
+    @MethodSource("unavailableAccessors")
+    void shouldFailToSaveTheChallenge(Optional<HttpSession.Accessor> accessor) {
+      when(environment.getSessionAccessor()).thenReturn(accessor);
+
+      IllegalStateException thrown =
+          assertThrows(IllegalStateException.class, () -> store.savePendingChallenge(pending));
+
+      assertEquals("The 2 factor challenge could not be kept", thrown.getMessage());
+      assertNull(thrown.getCause());
+    }
+
+    @ParameterizedTest
+    @MethodSource("unavailableAccessors")
+    void shouldReadNoChallenge(Optional<HttpSession.Accessor> accessor) {
+      when(environment.getSessionAccessor()).thenReturn(accessor);
+
+      assertTrue(store.readPendingChallenge().isEmpty());
+    }
+
+    @ParameterizedTest
+    @MethodSource("unavailableAccessors")
+    void shouldNotThrowOnClearPendingChallenge(Optional<HttpSession.Accessor> accessor) {
+      when(environment.getSessionAccessor()).thenReturn(accessor);
+
+      assertDoesNotThrow(store::clearPendingChallenge);
     }
 
     private static Stream<Arguments> unavailableAccessors() {

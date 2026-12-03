@@ -1,6 +1,7 @@
 package com.webforj.bbj.security.authenticationservice;
 
 import static com.webforj.bbj.security.SignInFixture.PASSWORD;
+import static com.webforj.bbj.security.SignInFixture.createChallengeFailure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -21,15 +22,19 @@ import com.webforj.bbj.security.BBjAdminFailure.Kind;
 import com.webforj.bbj.security.SignInFixture;
 import com.webforj.bbj.security.model.BBjLoginStatus;
 import com.webforj.bbj.security.model.BBjSession;
+import com.webforj.bbj.security.model.BBjTwoFactorChallenge;
+import com.webforj.bbj.security.model.BBjTwoFactorMethod;
 import com.webforj.router.history.Location;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.logging.SimpleFormatter;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.EnumSource.Mode;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -81,9 +86,13 @@ class BBjAuthenticationServiceLoginTest {
 
     @Test
     void shouldAuthenticateWithTheCode() {
-      fixture.whenOpenSession("alice", PASSWORD, "123456").thenReturn(fixture.session);
+      fixture.whenOpenSession("alice", PASSWORD).thenThrow(
+          createChallengeFailure("chl-abc-123", new BBjTwoFactorChallenge(BBjTwoFactorMethod.EMAIL,
+              Instant.parse("2026-01-01T12:05:00Z"), 5)));
+      fixture.whenCompleteChallenge("chl-abc-123", "123456").thenReturn(fixture.session);
+      fixture.login("alice", PASSWORD);
 
-      BBjLoginStatus status = fixture.login("alice", PASSWORD, "123456");
+      BBjLoginStatus status = fixture.sendCode("123456");
 
       assertEquals(BBjLoginStatus.AUTHENTICATED, status);
       assertSame(fixture.principal, fixture.currentUser().orElseThrow());
@@ -236,7 +245,7 @@ class BBjAuthenticationServiceLoginTest {
 
     @ParameterizedTest
     @EnumSource(value = Kind.class, mode = Mode.EXCLUDE,
-        names = {"INVALID_CREDENTIALS", "INVALID_CODE", "TWO_FACTOR_REQUIRED"})
+        names = {"INVALID_CREDENTIALS", "TWO_FACTOR_REQUIRED", "CHALLENGE_EXPIRED", "THROTTLED"})
     void shouldGiveUnavailableWithOneWarning(Kind kind) {
       fixture.whenOpenSession("alice", PASSWORD).thenThrow(new BBjAdminFailure(kind, "not served"));
 
@@ -247,14 +256,25 @@ class BBjAuthenticationServiceLoginTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Kind.class, names = {"TWO_FACTOR_REQUIRED", "INVALID_CODE"})
+    @EnumSource(value = Kind.class, names = {"TWO_FACTOR_REQUIRED"})
     void shouldGiveTwoFactorRequiredWithoutWarning(Kind kind) {
-      fixture.whenOpenSession("alice", PASSWORD, "123456")
+      fixture.whenOpenSession("alice", PASSWORD)
           .thenThrow(new BBjAdminFailure(kind, "code refused"));
 
-      BBjLoginStatus status = fixture.login("alice", PASSWORD, "123456");
+      BBjLoginStatus status = fixture.login("alice", PASSWORD);
 
       assertEquals(BBjLoginStatus.TWO_FACTOR_REQUIRED, status);
+      assertEquals(List.of(), fixture.getWarnings());
+    }
+
+    @ParameterizedTest
+    @MethodSource("getCodeStepFailures")
+    void shouldGiveTheStatusOfTheCodeStepWithoutWarning(Kind kind, BBjLoginStatus expected) {
+      fixture.whenOpenSession("alice", PASSWORD).thenThrow(new BBjAdminFailure(kind, "no"));
+
+      BBjLoginStatus status = fixture.login("alice", PASSWORD);
+
+      assertEquals(expected, status);
       assertEquals(List.of(), fixture.getWarnings());
     }
 
@@ -294,6 +314,11 @@ class BBjAuthenticationServiceLoginTest {
           + "The Admin API call could not be completed"), fixture.getWarnings());
       assertFalse(fixture.currentUser().isPresent());
       verifyNoInteractions(fixture.navigator);
+    }
+
+    private static Stream<Arguments> getCodeStepFailures() {
+      return Stream.of(Arguments.of(Kind.CHALLENGE_EXPIRED, BBjLoginStatus.CODE_EXPIRED),
+          Arguments.of(Kind.THROTTLED, BBjLoginStatus.THROTTLED));
     }
   }
 

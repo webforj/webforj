@@ -4,6 +4,7 @@ import com.webforj.bbj.security.BBjAdminFailure.Kind;
 import com.webforj.bbj.security.model.BBjLoginStatus;
 import com.webforj.bbj.security.model.BBjPrincipal;
 import com.webforj.bbj.security.model.BBjSession;
+import com.webforj.bbj.security.model.BBjTwoFactorChallenge;
 import com.webforj.router.history.Location;
 import com.webforj.router.security.RouteSecurityManager;
 import java.lang.System.Logger;
@@ -29,7 +30,6 @@ import java.util.function.Consumer;
  * @since 26.03
  */
 public final class BBjAuthenticationService {
-  static final int MAX_CODE_ATTEMPTS = 5;
   private static final Logger logger = System.getLogger(BBjAuthenticationService.class.getName());
   private final BBjAdminGateway gateway;
   private final BBjSecurityStore store;
@@ -40,10 +40,7 @@ public final class BBjAuthenticationService {
   private final Clock clock;
   private BBjSession session;
   private Instant lastCheck;
-  private String pendingUserName;
-  private String pendingPassword;
-  private Instant pendingExpiresAt;
-  private int refusedCodes;
+  private BBjPendingChallenge pendingChallenge;
 
   /**
    * Creates a service from the values of a builder.
@@ -70,12 +67,12 @@ public final class BBjAuthenticationService {
   }
 
   /**
-   * Signs a user in.
+   * Signs a user in with the password.
    *
    * <p>
-   * The sign in runs on the calling thread. The credentials are passed to BBj as given. After a
-   * successful sign in the session is saved in the session store. The sign in opens no location. A
-   * pending sign in is ended.
+   * The sign in runs on the calling thread. The credentials are passed to BBj as given and the
+   * password is not kept. After a successful sign in the session is saved in the session store. The
+   * sign in opens no location. A pending 2 factor challenge is ended first.
    * </p>
    *
    * <p>
@@ -86,57 +83,52 @@ public final class BBjAuthenticationService {
    *
    * <p>
    * After a successful sign in the login token of the session this service held and the login token
-   * of the session the session store held are ended, each once, unless it is the token of the new
+   * of the session store held are ended, each once, unless it is the token of the new
    * session.
    * </p>
    *
    * <p>
-   * When the account needs a 2 factor code that was not given, or the given code is refused, the
-   * sign in ends as {@link BBjLoginStatus#TWO_FACTOR_REQUIRED}.
+   * When the account needs a 2-factor code, the sign in ends as
+   * {@link BBjLoginStatus#TWO_FACTOR_REQUIRED}. When BBj issued a 2 factor challenge, the challenge
+   * is kept in this service and in the session store, so {@link #sendCode(String)} can complete it
+   * after a page reload. When the session store is available and the challenge cannot be saved, the
+   * sign in fails as unavailable.
    * </p>
    *
-   * @param userName the user name
+   * @param userName the username
    * @param password the password
-   * @param code the 2 factor code, or {@code null} to sign in with the password only
    *
    * @return the status of the sign in
    * @throws NullPointerException if {@code userName} or {@code password} is {@code null}
    */
-  BBjLoginStatus login(String userName, String password, String code) {
+  BBjLoginStatus login(String userName, String password) {
     clearPending();
+    Objects.requireNonNull(userName, "userName");
+    Objects.requireNonNull(password, "password");
 
-    return openSession(userName, password, code);
+    BBjSession opened;
+    try {
+      opened = gateway.openSession(userName, password);
+    } catch (BBjAdminFailure e) {
+      return applyAdminFailure(e);
+    } catch (RuntimeException e) {
+      return applyFailure(createUnavailableFailure());
+    }
+
+    return applySession(opened);
   }
 
   /**
-   * Keeps a sign in that waits for its 2 factor code.
+   * Completes the pending 2 factor challenge with a code.
    *
    * <p>
-   * The user name and password are kept in this service for {@code pending-seconds}. A pending sign
-   * in that was kept before is replaced. {@link #sendCode(String)} completes it.
-   * </p>
-   *
-   * @param userName the user name
-   * @param password the password
-   * @throws NullPointerException if {@code userName} or {@code password} is {@code null}
-   */
-  void savePendingLogin(String userName, String password) {
-    pendingUserName = Objects.requireNonNull(userName, "userName");
-    pendingPassword = Objects.requireNonNull(password, "password");
-    pendingExpiresAt = clock.instant().plusSeconds(properties.getPendingSeconds());
-    refusedCodes = 0;
-  }
-
-  /**
-   * Completes the pending sign in with a 2 factor code.
-   *
-   * <p>
-   * The code is sent with the kept user name and password. While BBj refuses the code, the pending
-   * sign in is kept for up to 5 refused codes and the status is
-   * {@link BBjLoginStatus#TWO_FACTOR_REQUIRED}. The pending sign in ends after a success, after the
-   * fifth refused code, after any other status and when {@code pending-seconds} have passed. When
-   * no sign in is pending, or it ended on this call by the fifth refused code or by its lifetime,
-   * the status is {@link BBjLoginStatus#CODE_EXPIRED}.
+   * The challenge is read from the session store, or from this service when the session store is
+   * not available. When no challenge is pending, the status is {@link BBjLoginStatus#CODE_EXPIRED}
+   * and BBj is not called. When BBj refuses the code and keeps the challenge, the challenge is
+   * replaced by the one BBj reports and the status is {@link BBjLoginStatus#TWO_FACTOR_REQUIRED}.
+   * When BBj ended the challenge, the status is {@link BBjLoginStatus#CODE_EXPIRED}. When BBj
+   * blocks code checks for the user, the status is {@link BBjLoginStatus#THROTTLED}. Every status
+   * other than {@link BBjLoginStatus#TWO_FACTOR_REQUIRED} ends the challenge.
    * </p>
    *
    * @param code the 2 factor code
@@ -146,39 +138,109 @@ public final class BBjAuthenticationService {
    */
   BBjLoginStatus sendCode(String code) {
     Objects.requireNonNull(code, "code");
-    if (pendingUserName == null || !clock.instant().isBefore(pendingExpiresAt)) {
+    Optional<BBjPendingChallenge> pending = findPendingChallenge();
+    if (pending.isEmpty()) {
       clearPending();
       return BBjLoginStatus.CODE_EXPIRED;
     }
 
-    var status = openSession(pendingUserName, pendingPassword, code);
-    if (status == BBjLoginStatus.TWO_FACTOR_REQUIRED && ++refusedCodes < MAX_CODE_ATTEMPTS) {
-      return status;
+    BBjSession opened;
+    try {
+      opened = gateway.completeChallenge(pending.get().getToken(), code);
+    } catch (BBjAdminFailure e) {
+      return applyAdminFailure(e);
+    } catch (RuntimeException e) {
+      clearPending();
+      return applyFailure(createUnavailableFailure());
     }
 
     clearPending();
 
-    return status == BBjLoginStatus.TWO_FACTOR_REQUIRED ? BBjLoginStatus.CODE_EXPIRED : status;
+    return applySession(opened);
   }
 
-  /** Ends the pending sign in and forgets its user name and password. */
+  /**
+   * Asks BBj to send the email code of the pending 2 factor challenge again.
+   *
+   * <p>
+   * When no challenge is pending, the status is {@link BBjLoginStatus#CODE_EXPIRED} and BBj is not
+   * called. When BBj sent the code, the status is {@link BBjLoginStatus#TWO_FACTOR_REQUIRED}. When
+   * BBj ended the challenge, the challenge is ended and the status is
+   * {@link BBjLoginStatus#CODE_EXPIRED}. When BBj reports a new challenge, it replaces the pending
+   * one. Any other failure keeps the challenge and gives the status of the failure.
+   * </p>
+   *
+   * @return the status of the code step
+   */
+  BBjLoginStatus resendCode() {
+    Optional<BBjPendingChallenge> pending = findPendingChallenge();
+    if (pending.isEmpty()) {
+      clearPending();
+      return BBjLoginStatus.CODE_EXPIRED;
+    }
+
+    try {
+      gateway.resendCode(pending.get().getToken());
+    } catch (BBjAdminFailure e) {
+      return applyResendFailure(e);
+    } catch (RuntimeException e) {
+      return applyFailure(createUnavailableFailure());
+    }
+
+    return BBjLoginStatus.TWO_FACTOR_REQUIRED;
+  }
+
+  /**
+   * Gets the 2 factor challenge of the sign in that waits for its code.
+   *
+   * @return the challenge, or empty if no sign in waits for its code
+   */
+  Optional<BBjTwoFactorChallenge> getPendingChallenge() {
+    return findPendingChallenge().map(BBjPendingChallenge::getChallenge);
+  }
+
+  /**
+   * Asks BBj to send a password reset email to a user.
+   *
+   * <p>
+   * The configured password reset redirect URL is handed to BBj. The sign in and the pending 2
+   * factor challenge stay as they are.
+   * </p>
+   *
+   * @param userName the username
+   *
+   * @return {@code true} if BBj accepted the request, {@code false} if the request failed
+   * @throws NullPointerException if {@code userName} is {@code null}
+   */
+  boolean requestPasswordReset(String userName) {
+    Objects.requireNonNull(userName, "userName");
+    try {
+      gateway.requestPasswordReset(userName, properties.getPasswordResetRedirectUrl());
+    } catch (BBjAdminFailure e) {
+      return applyResetFailure(e);
+    } catch (RuntimeException e) {
+      return applyResetFailure(createUnavailableFailure());
+    }
+
+    return true;
+  }
+
+  /** Ends the pending 2 factor challenge in this service and in the session store. */
   void clearPending() {
-    pendingUserName = null;
-    pendingPassword = null;
-    pendingExpiresAt = null;
-    refusedCodes = 0;
+    pendingChallenge = null;
+    store.clearPendingChallenge();
   }
 
   /**
    * Signs the current user out.
    *
    * <p>
-   * A pending sign in is ended. The session store is read first, because all tabs of one browser
-   * share it and it can hold a sign in that this service has not picked up. When the session store
-   * is not available, the session held by this service is used instead. When neither this service
-   * nor the session store holds a session, nothing else happens. Otherwise the user is signed out
-   * at once, the saved session is cleared, the requested location is cleared and the service opens
-   * the logout location.
+   * A pending 2 factor challenge is ended. The session store is read first, because all tabs of one
+   * browser share it and it can hold a sign in that this service has not picked up. When the
+   * session store is not available, the session held by this service is used instead. When neither
+   * this service nor the session store holds a session, nothing else happens. Otherwise the user is
+   * signed out at once, the saved session is cleared, the requested location is cleared and the
+   * service opens the logout location.
    * </p>
    *
    * <p>
@@ -280,7 +342,7 @@ public final class BBjAuthenticationService {
    * removed from the session store or that the server no longer accepts reads as nobody signed in.
    * </p>
    *
-   * @return the signed in user, or empty if nobody has signed in
+   * @return the signed-in user, or empty if nobody has signed in
    */
   Optional<BBjPrincipal> currentUser() {
     check();
@@ -343,22 +405,6 @@ public final class BBjAuthenticationService {
     return configuration.getCodeLocation().isPresent();
   }
 
-  private BBjLoginStatus openSession(String userName, String password, String code) {
-    Objects.requireNonNull(userName, "userName");
-    Objects.requireNonNull(password, "password");
-
-    BBjSession opened;
-    try {
-      opened = gateway.openSession(userName, password, code);
-    } catch (BBjAdminFailure e) {
-      return applyFailure(e);
-    } catch (RuntimeException e) {
-      return applyFailure(createUnavailableFailure());
-    }
-
-    return applySession(opened);
-  }
-
   private BBjLoginStatus applySession(BBjSession session) {
     var stored = findSharedSession().orElse(null);
     try {
@@ -390,10 +436,39 @@ public final class BBjAuthenticationService {
     replaced.values().forEach(this::closeSession);
   }
 
+  private BBjLoginStatus applyAdminFailure(BBjAdminFailure failure) {
+    var pending = failure.getPendingChallenge();
+    if (pending == null) {
+      clearPending();
+      return applyFailure(failure);
+    }
+
+    try {
+      savePendingChallenge(pending);
+    } catch (IllegalStateException e) {
+      clearPending();
+      return BBjLoginStatus.UNAVAILABLE;
+    }
+
+    pendingChallenge = pending;
+
+    return BBjLoginStatus.TWO_FACTOR_REQUIRED;
+  }
+
+  private BBjLoginStatus applyResendFailure(BBjAdminFailure failure) {
+    if (failure.getKind() == Kind.CHALLENGE_EXPIRED || failure.getPendingChallenge() != null) {
+      return applyAdminFailure(failure);
+    }
+
+    return applyFailure(failure);
+  }
+
   private BBjLoginStatus applyFailure(BBjAdminFailure failure) {
     return switch (failure.getKind()) {
       case INVALID_CREDENTIALS -> BBjLoginStatus.INVALID_CREDENTIALS;
-      case TWO_FACTOR_REQUIRED, INVALID_CODE -> BBjLoginStatus.TWO_FACTOR_REQUIRED;
+      case TWO_FACTOR_REQUIRED -> BBjLoginStatus.TWO_FACTOR_REQUIRED;
+      case CHALLENGE_EXPIRED -> BBjLoginStatus.CODE_EXPIRED;
+      case THROTTLED -> BBjLoginStatus.THROTTLED;
       case TOKEN_REJECTED, UNAVAILABLE -> {
         logger.log(Level.WARNING, "The BBj Admin API could not complete the sign in: {0}",
             failure.getMessage());
@@ -401,6 +476,13 @@ public final class BBjAuthenticationService {
         yield BBjLoginStatus.UNAVAILABLE;
       }
     };
+  }
+
+  private static boolean applyResetFailure(BBjAdminFailure failure) {
+    logger.log(Level.WARNING, "The BBj Admin API could not accept the password reset request: {0}",
+        failure.getMessage());
+
+    return false;
   }
 
   private void applyCheck(BBjSession checked, BBjSession outcome) {
@@ -471,6 +553,17 @@ public final class BBjAuthenticationService {
   private void saveSession(BBjSession toSave) {
     if (store.isAvailable()) {
       store.saveSession(toSave);
+    }
+  }
+
+  private Optional<BBjPendingChallenge> findPendingChallenge() {
+    return store.isAvailable() ? store.readPendingChallenge()
+        : Optional.ofNullable(pendingChallenge);
+  }
+
+  private void savePendingChallenge(BBjPendingChallenge toSave) {
+    if (store.isAvailable()) {
+      store.savePendingChallenge(toSave);
     }
   }
 

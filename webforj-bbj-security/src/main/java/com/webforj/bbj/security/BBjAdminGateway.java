@@ -1,11 +1,22 @@
 package com.webforj.bbj.security;
 
+import static com.basis.api.admin.BBjAdminTwoFactorException.REASON_CODE_REQUIRED;
+import static com.basis.api.admin.BBjAdminTwoFactorException.REASON_EMAIL_FAILED;
+import static com.basis.api.admin.BBjAdminTwoFactorException.REASON_INVALID_REQUEST;
+import static com.basis.api.admin.BBjAdminTwoFactorException.REASON_SIGN_IN_AGAIN;
+import static com.basis.api.admin.BBjAdminTwoFactorException.REASON_TOO_MANY_ATTEMPTS;
+import static com.basis.api.admin.BBjAdminTwoFactorException.REASON_WRONG_CODE;
+
 import com.basis.api.admin.BBjAdminBase;
 import com.basis.api.admin.BBjAdminException;
 import com.basis.api.admin.BBjAdminFactory;
+import com.basis.api.admin.BBjAdminTwoFactorChallenge;
+import com.basis.api.admin.BBjAdminTwoFactorException;
 import com.webforj.bbj.security.model.BBjPermissions;
 import com.webforj.bbj.security.model.BBjPrincipal;
 import com.webforj.bbj.security.model.BBjSession;
+import com.webforj.bbj.security.model.BBjTwoFactorChallenge;
+import com.webforj.bbj.security.model.BBjTwoFactorMethod;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.net.InetAddress;
@@ -23,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -32,8 +44,8 @@ import java.util.regex.Pattern;
  * <p>
  * The host, the port, the use of SSL, the truststore, the time limit and the lifetime of the token
  * come from the {@link BBjSecurityConfigurationProperties} that were given when the gateway was
- * created. A failure never carries the password, the truststore password or the token in its
- * message.
+ * created. A failure never carries the password, the 2-factor code, the token of a 2 factor
+ * challenge, the truststore password or the token in its message.
  * </p>
  *
  * @author Christian Liebhardt
@@ -95,41 +107,115 @@ public final class BBjAdminGateway {
    *
    * <p>
    * The call blocks until the Admin API answers or the time limit passes. The principal of the
-   * session carries the user name the Admin API reports, the names of the BBj security groups of
+   * session carries the username the Admin API reports, the names of the BBj security groups of
    * the user as roles, and the names of the {@link BBjPermissions} the user holds as authorities.
    * The session expires after the configured token lifetime, counted from the start of the call.
-   * When the user name, the group names or the permissions cannot be read after the token was
+   * When the username, the group names or the permissions cannot be read after the token was
    * issued, the token is ended.
    * </p>
    *
-   * @param userName the user name
+   * @param userName the username
    * @param password the password
-   * @param code the 2 factor code, or {@code null} to sign in with the password only
    *
    * @return the opened session
    * @throws NullPointerException if {@code userName} or {@code password} is {@code null}
-   * @throws BBjAdminFailure with the kind {@code INVALID_CREDENTIALS} when the user name or the
-   *         password is refused, {@code INVALID_CODE} when the 2 factor code is refused,
-   *         {@code TWO_FACTOR_REQUIRED} when the account needs a 2 factor code,
-   *         {@code TOKEN_REJECTED} when the server refuses the issued token, and
-   *         {@code UNAVAILABLE} when the Admin API cannot be reached or fails otherwise
+   * @throws BBjAdminFailure with the kind {@code INVALID_CREDENTIALS} when the username or the
+   *         password is refused, {@code TWO_FACTOR_REQUIRED} when the account needs a 2-factor
+   *         code, with the challenge BBj opened when BBj reports one, {@code THROTTLED} when BBj
+   *         blocks the sign in for a while, {@code TOKEN_REJECTED} when the server refuses the
+   *         issued token, and {@code UNAVAILABLE} when the Admin API cannot be reached or fails
+   *         otherwise
    */
-  BBjSession openSession(String userName, String password, String code) {
+  BBjSession openSession(String userName, String password) {
     Objects.requireNonNull(userName, "userName");
     Objects.requireNonNull(password, "password");
     Instant start = clock.instant();
-    String token =
-        code == null ? fetchToken(userName, password) : fetchToken(userName, password, code);
+    String token = fetchToken(userName, password);
 
+    return createSession(token, start, password);
+  }
+
+  /**
+   * Completes a 2 factor challenge with a code and opens a session for its user.
+   *
+   * <p>
+   * The call blocks until the Admin API answers or the time limit passes. The session carries the
+   * same principal as a session of {@link #openSession(String, String)} and expires after the
+   * configured token lifetime, counted from the start of the call. When the principal cannot be
+   * read after the token was issued, the token is ended.
+   * </p>
+   *
+   * @param challengeToken the token of the challenge
+   * @param code the 2-factor code
+   *
+   * @return the opened session
+   * @throws NullPointerException if any parameter is {@code null}
+   * @throws BBjAdminFailure with the kind {@code TWO_FACTOR_REQUIRED} when BBj refuses the code,
+   *         with the challenge BBj keeps when BBj reports one, {@code CHALLENGE_EXPIRED} when the
+   *         challenge expired, ran out of attempts or is not known, {@code THROTTLED} when BBj
+   *         blocks code checks for the user for a while, {@code TOKEN_REJECTED} when the server
+   *         refuses the issued token, and {@code UNAVAILABLE} when the Admin API cannot be reached
+   *         or fails otherwise
+   */
+  BBjSession completeChallenge(String challengeToken, String code) {
+    Objects.requireNonNull(challengeToken, "challengeToken");
+    Objects.requireNonNull(code, "code");
+    Instant start = clock.instant();
+    String token = fetchCodeToken(challengeToken, code);
+
+    return createSession(token, start, challengeToken, code);
+  }
+
+  /**
+   * Asks BBj to send the email code of a 2 factor challenge again.
+   *
+   * <p>
+   * The call blocks until the Admin API answers or the time limit passes.
+   * </p>
+   *
+   * @param challengeToken the token of the challenge
+   *
+   * @throws NullPointerException if {@code challengeToken} is {@code null}
+   * @throws BBjAdminFailure with the kind {@code CHALLENGE_EXPIRED} when the challenge expired, ran
+   *         out of attempts or is not known, {@code THROTTLED} when BBj sends no further code for
+   *         now, {@code TWO_FACTOR_REQUIRED} when BBj reports the challenge again, and
+   *         {@code UNAVAILABLE} when the challenge has no email code, the email cannot be sent, or
+   *         the Admin API cannot be reached or fails otherwise
+   */
+  void resendCode(String challengeToken) {
+    Objects.requireNonNull(challengeToken, "challengeToken");
     try {
-      var principal = sendCall(token, admin -> readPrincipal(admin, token));
-
-      return new BBjSession(principal, token, start.plus(tokenLifetime));
+      BBjAdminFactory.resendCode(getAddress(), port, ssl, timeoutMillis, challengeToken, truststore,
+          truststorePassword);
     } catch (BBjAdminException | UnknownHostException | RuntimeException e) {
-      BBjAdminFailure failure = toFailure(CallKind.TOKEN, e, password, code, token);
-      endQuietly(token);
+      throw toFailure(CallKind.SIGN_IN, e, challengeToken);
+    }
+  }
 
-      throw failure;
+  /**
+   * Asks BBj to send a password reset email to a user.
+   *
+   * <p>
+   * The call blocks until the Admin API answers or the time limit passes. The redirect URL is
+   * handed to BBj as given. BBj accepts the request for unknown users and for users without an
+   * email address as well, and sends the email after it accepted the request.
+   * </p>
+   *
+   * @param userName the username
+   * @param redirectUrl the redirect URL of the password reset, or {@code null} for none
+   *
+   * @throws NullPointerException if {@code userName} is {@code null}
+   * @throws BBjAdminFailure when BBj refuses the request, for example because password reset is
+   *         turned off, the redirect URL is not allowed or BBj takes no further requests for now,
+   *         and when the Admin API cannot be reached or fails otherwise
+   */
+  void requestPasswordReset(String userName, String redirectUrl) {
+    Objects.requireNonNull(userName, "userName");
+    try {
+      BBjAdminFactory.requestPasswordReset(getAddress(), port, ssl, timeoutMillis, userName,
+          redirectUrl, truststore, truststorePassword);
+    } catch (BBjAdminException | UnknownHostException | RuntimeException e) {
+      throw toFailure(CallKind.SIGN_IN, e);
     }
   }
 
@@ -212,23 +298,28 @@ public final class BBjAdminGateway {
     }
   }
 
-  private String fetchToken(String userName, String password, String code) {
-    BBjAdminBase admin;
+  private String fetchCodeToken(String challengeToken, String code) {
     try {
-      admin = BBjAdminFactory.getBBjAdmin(getAddress(), port, ssl, timeoutMillis, userName,
-          password, Locale.ENGLISH, truststore, truststorePassword, code);
+      return BBjAdminFactory.getAuthTokenWithCode(getAddress(), port, ssl, timeoutMillis,
+          challengeToken, code, truststore, truststorePassword, tokenLifetime.toMinutes(),
+          Map.of());
     } catch (BBjAdminException | UnknownHostException | RuntimeException e) {
-      throw toFailure(CallKind.SIGN_IN, e, password, code);
+      throw toFailure(CallKind.SIGN_IN, e, challengeToken, code);
     }
+  }
 
-    String codeToken = null;
+  private BBjSession createSession(String token, Instant start, String... secrets) {
     try {
-      codeToken = admin.getTokenValue();
-      return admin.renewToken(codeToken, tokenLifetime.toMinutes());
-    } catch (BBjAdminException | RuntimeException e) {
-      throw toFailure(CallKind.SIGN_IN, e, password, code, codeToken);
-    } finally {
-      admin.release();
+      var principal = sendCall(token, admin -> readPrincipal(admin, token));
+
+      return new BBjSession(principal, token, start.plus(tokenLifetime));
+    } catch (BBjAdminException | UnknownHostException | RuntimeException e) {
+      String[] hidden = Arrays.copyOf(secrets, secrets.length + 1);
+      hidden[secrets.length] = token;
+      BBjAdminFailure failure = toFailure(CallKind.TOKEN, e, hidden);
+      endQuietly(token);
+
+      throw failure;
     }
   }
 
@@ -271,12 +362,40 @@ public final class BBjAdminGateway {
 
   private BBjAdminFailure toFailure(CallKind callKind, Throwable cause, String... secrets) {
     List<Throwable> causes = readCauses(Objects.requireNonNull(cause, "cause"));
+    Optional<BBjAdminTwoFactorException> twoFactor = findTwoFactorException(causes);
+    String[] hidden = Arrays.copyOf(secrets, secrets.length + 2);
+    hidden[secrets.length] = truststorePassword;
+    hidden[secrets.length + 1] = twoFactor.map(BBjAdminTwoFactorException::getChallenge)
+        .map(BBjAdminTwoFactorChallenge::getChallengeToken).orElse(null);
+    String detail = createDetail(causes, hidden);
+    if (twoFactor.isPresent()) {
+      return toTwoFactorFailure(twoFactor.get(), detail);
+    }
+
     BBjAdminFailure.Kind kind = cause instanceof BBjAdminException ? findKind(callKind, causes)
         : BBjAdminFailure.Kind.UNAVAILABLE;
-    String[] hidden = Arrays.copyOf(secrets, secrets.length + 1);
-    hidden[secrets.length] = truststorePassword;
 
-    return new BBjAdminFailure(kind, getPrefix(kind) + ": " + createDetail(causes, hidden));
+    return new BBjAdminFailure(kind, formatMessage(kind, detail));
+  }
+
+  private BBjAdminFailure toTwoFactorFailure(BBjAdminTwoFactorException exception, String detail) {
+    BBjAdminFailure.Kind kind = findTwoFactorKind(exception.getReason());
+    BBjAdminTwoFactorChallenge challenge = exception.getChallenge();
+    if (kind != BBjAdminFailure.Kind.TWO_FACTOR_REQUIRED || challenge == null) {
+      return new BBjAdminFailure(kind, formatMessage(kind, detail));
+    }
+
+    Optional<BBjTwoFactorMethod> method = findMethod(challenge.getMethod());
+    if (method.isEmpty()) {
+      return new BBjAdminFailure(BBjAdminFailure.Kind.UNAVAILABLE,
+          formatMessage(BBjAdminFailure.Kind.UNAVAILABLE, detail));
+    }
+
+    BBjTwoFactorChallenge converted = new BBjTwoFactorChallenge(method.get(),
+        clock.instant().plusSeconds(challenge.getExpiresIn()), challenge.getAttemptsRemaining());
+    BBjPendingChallenge pending = new BBjPendingChallenge(challenge.getChallengeToken(), converted);
+
+    return new BBjAdminFailure(pending, formatMessage(kind, detail));
   }
 
   private static List<Throwable> readCauses(Throwable cause) {
@@ -310,11 +429,40 @@ public final class BBjAdminGateway {
     return refusedLogin ? BBjAdminFailure.Kind.TOKEN_REJECTED : BBjAdminFailure.Kind.UNAVAILABLE;
   }
 
+  private static Optional<BBjAdminTwoFactorException> findTwoFactorException(
+      List<Throwable> causes) {
+    return causes.stream().filter(BBjAdminTwoFactorException.class::isInstance)
+        .map(BBjAdminTwoFactorException.class::cast).findFirst();
+  }
+
+  private static BBjAdminFailure.Kind findTwoFactorKind(int reason) {
+    return switch (reason) {
+      case REASON_CODE_REQUIRED, REASON_WRONG_CODE -> BBjAdminFailure.Kind.TWO_FACTOR_REQUIRED;
+      case REASON_TOO_MANY_ATTEMPTS -> BBjAdminFailure.Kind.THROTTLED;
+      case REASON_SIGN_IN_AGAIN -> BBjAdminFailure.Kind.CHALLENGE_EXPIRED;
+      case REASON_INVALID_REQUEST, REASON_EMAIL_FAILED -> BBjAdminFailure.Kind.UNAVAILABLE;
+      default -> BBjAdminFailure.Kind.INVALID_CREDENTIALS;
+    };
+  }
+
+  private static Optional<BBjTwoFactorMethod> findMethod(String method) {
+    return switch (method) {
+      case BBjAdminTwoFactorChallenge.METHOD_TOTP -> Optional.of(BBjTwoFactorMethod.TOTP);
+      case BBjAdminTwoFactorChallenge.METHOD_EMAIL -> Optional.of(BBjTwoFactorMethod.EMAIL);
+      default -> Optional.empty();
+    };
+  }
+
+  private static String formatMessage(BBjAdminFailure.Kind kind, String detail) {
+    return getPrefix(kind) + ": " + detail;
+  }
+
   private static String getPrefix(BBjAdminFailure.Kind kind) {
     return switch (kind) {
       case INVALID_CREDENTIALS -> "BBj Admin API refused the credentials";
-      case INVALID_CODE -> "BBj Admin API refused the 2-factor code";
       case TWO_FACTOR_REQUIRED -> "BBj Admin API requires a 2-factor code";
+      case CHALLENGE_EXPIRED -> "BBj Admin API ended the 2-factor challenge";
+      case THROTTLED -> "BBj Admin API blocks 2-factor code checks for now";
       case TOKEN_REJECTED -> "BBj Admin API refused the token";
       case UNAVAILABLE -> "BBj Admin API is unavailable";
     };
@@ -379,15 +527,12 @@ public final class BBjAdminGateway {
 
   private enum KnownMessage {
     INVALID_PASSWORD("invalid username/password",
-        BBjAdminFailure.Kind.INVALID_CREDENTIALS), INVALID_CODE(
-            "invalid 2-factor authentication code",
-            BBjAdminFailure.Kind.INVALID_CODE), CODE_REQUIRED(
-                "2-factor authentication code required",
-                BBjAdminFailure.Kind.TWO_FACTOR_REQUIRED), TOKEN_EXPIRED(
-                    "authentication token is expired",
-                    BBjAdminFailure.Kind.TOKEN_REJECTED), TOKEN_UNVERIFIED(
-                        "unable to verify authentication token",
-                        BBjAdminFailure.Kind.TOKEN_REJECTED);
+        BBjAdminFailure.Kind.INVALID_CREDENTIALS), CODE_REQUIRED(
+            "2-factor authentication code required",
+            BBjAdminFailure.Kind.TWO_FACTOR_REQUIRED), TOKEN_EXPIRED(
+                "authentication token is expired",
+                BBjAdminFailure.Kind.TOKEN_REJECTED), TOKEN_UNVERIFIED(
+                    "unable to verify authentication token", BBjAdminFailure.Kind.TOKEN_REJECTED);
 
     private final String text;
     private final BBjAdminFailure.Kind kind;

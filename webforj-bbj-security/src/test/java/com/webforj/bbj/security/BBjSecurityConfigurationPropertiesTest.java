@@ -71,6 +71,11 @@ class BBjSecurityConfigurationPropertiesTest {
     }
 
     @Test
+    void shouldHaveNullPasswordResetRedirectUrl() {
+      assertNull(properties.getPasswordResetRedirectUrl());
+    }
+
+    @Test
     void shouldHaveDefaultAdminHost() {
       assertEquals("127.0.0.1", properties.getAdminHost());
     }
@@ -88,11 +93,6 @@ class BBjSecurityConfigurationPropertiesTest {
     @Test
     void shouldHaveDefaultTokenMinutes() {
       assertEquals(30, properties.getTokenMinutes());
-    }
-
-    @Test
-    void shouldHaveDefaultPendingSeconds() {
-      assertEquals(300, properties.getPendingSeconds());
     }
 
     @Test
@@ -161,6 +161,12 @@ class BBjSecurityConfigurationPropertiesTest {
     }
 
     @Test
+    void shouldSetPasswordResetRedirectUrl() {
+      properties.setPasswordResetRedirectUrl("https://app.example.com/reset");
+      assertEquals("https://app.example.com/reset", properties.getPasswordResetRedirectUrl());
+    }
+
+    @Test
     void shouldSetAdminHost() {
       properties.setAdminHost("bbj.example.com");
       assertEquals("bbj.example.com", properties.getAdminHost());
@@ -182,12 +188,6 @@ class BBjSecurityConfigurationPropertiesTest {
     void shouldSetTokenMinutes() {
       properties.setTokenMinutes(15);
       assertEquals(15, properties.getTokenMinutes());
-    }
-
-    @Test
-    void shouldSetPendingSeconds() {
-      properties.setPendingSeconds(60);
-      assertEquals(60, properties.getPendingSeconds());
     }
 
     @Test
@@ -278,6 +278,16 @@ class BBjSecurityConfigurationPropertiesTest {
       properties = new BBjSecurityConfigurationProperties(config);
 
       assertEquals("/sign-in/code", properties.getCodePath());
+    }
+
+    @Test
+    void shouldReadThePasswordResetRedirectUrlKey() {
+      Config config = ConfigFactory.parseString(
+          "webforj.security.bbj.password-reset.redirect-url = \"https://app.example.com/reset\"");
+
+      properties = new BBjSecurityConfigurationProperties(config);
+
+      assertEquals("https://app.example.com/reset", properties.getPasswordResetRedirectUrl());
     }
 
     @Test
@@ -397,8 +407,6 @@ class BBjSecurityConfigurationPropertiesTest {
           BBjSecurityConfigurationProperties::getAdminTimeoutSeconds;
       ToIntFunction<BBjSecurityConfigurationProperties> token =
           BBjSecurityConfigurationProperties::getTokenMinutes;
-      ToIntFunction<BBjSecurityConfigurationProperties> pending =
-          BBjSecurityConfigurationProperties::getPendingSeconds;
 
       return Stream.of(Arguments.of("admin.port", 1, port), Arguments.of("admin.port", 40000, port),
           Arguments.of("admin.port", 65535, port),
@@ -406,10 +414,7 @@ class BBjSecurityConfigurationPropertiesTest {
           Arguments.of("admin.timeout-seconds", 9999, timeout),
           Arguments.of("token.minutes", 1, token), Arguments.of("token.minutes", 480, token),
           Arguments.of("token.minutes", 481, token),
-          Arguments.of("token.minutes", Integer.MAX_VALUE, token),
-          Arguments.of("two-factor.pending-seconds", 1, pending),
-          Arguments.of("two-factor.pending-seconds", 600, pending),
-          Arguments.of("two-factor.pending-seconds", Integer.MAX_VALUE, pending));
+          Arguments.of("token.minutes", Integer.MAX_VALUE, token));
     }
 
     @ParameterizedTest
@@ -630,7 +635,6 @@ class BBjSecurityConfigurationPropertiesTest {
       assertEquals(2002, properties.getAdminPort());
       assertEquals(10, properties.getAdminTimeoutSeconds());
       assertEquals(30, properties.getTokenMinutes());
-      assertEquals(300, properties.getPendingSeconds());
     }
 
     @ParameterizedTest
@@ -660,7 +664,6 @@ class BBjSecurityConfigurationPropertiesTest {
       assertEquals(2002, properties.getAdminPort());
       assertEquals(10, properties.getAdminTimeoutSeconds());
       assertEquals(30, properties.getTokenMinutes());
-      assertEquals(300, properties.getPendingSeconds());
     }
 
     @ParameterizedTest
@@ -830,6 +833,33 @@ class BBjSecurityConfigurationPropertiesTest {
     }
 
     @ParameterizedTest
+    @MethodSource("invalidRedirectUrlValues")
+    void shouldKeepNoPasswordResetRedirectUrlWhenItIsNotString(String value) {
+      Config config =
+          ConfigFactory.parseString("webforj.security.bbj.password-reset.redirect-url = " + value);
+
+      properties = new BBjSecurityConfigurationProperties(config);
+
+      assertNull(properties.getPasswordResetRedirectUrl());
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidRedirectUrlValues")
+    void shouldLogTheKeyWhenThePasswordResetRedirectUrlIsNotString(String value) {
+      Config config =
+          ConfigFactory.parseString("webforj.security.bbj.password-reset.redirect-url = " + value);
+
+      properties = new BBjSecurityConfigurationProperties(config);
+
+      List<LogRecord> warnings = getWarnings();
+      assertEquals(1, warnings.size());
+      assertEquals(
+          "The configuration key webforj.security.bbj.password-reset.redirect-url is not"
+              + " a string and keeps its default",
+          new SimpleFormatter().formatMessage(warnings.get(0)));
+    }
+
+    @ParameterizedTest
     @MethodSource("nullSetters")
     void shouldKeepTheCurrentValueAndLogTheKeyWhenTheSetterGetsNull(String key,
         Consumer<BBjSecurityConfigurationProperties> setNull,
@@ -877,10 +907,6 @@ class BBjSecurityConfigurationPropertiesTest {
               (Function<BBjSecurityConfigurationProperties, Object>) it -> it
                   .getRenewBeforeMinutes(),
               5),
-          Arguments.of("webforj.security.bbj.two-factor.pending-seconds",
-              (Consumer<BBjSecurityConfigurationProperties>) it -> it.setPendingSeconds(null),
-              (Function<BBjSecurityConfigurationProperties, Object>) it -> it.getPendingSeconds(),
-              300),
           Arguments.of("webforj.security.bbj.return-after-login",
               (Consumer<BBjSecurityConfigurationProperties>) it -> it.setReturnAfterLogin(null),
               (Function<BBjSecurityConfigurationProperties, Object>) it -> it.getReturnAfterLogin(),
@@ -912,8 +938,7 @@ class BBjSecurityConfigurationPropertiesTest {
     }
 
     private static Stream<Arguments> invalidIntegerValues() {
-      return Stream
-          .of("admin.port", "admin.timeout-seconds", "token.minutes", "two-factor.pending-seconds")
+      return Stream.of("admin.port", "admin.timeout-seconds", "token.minutes")
           .flatMap(key -> Stream.of("true", "[1]", "{a = 1}", "2.5", "\"abc\"", "\"\"")
               .map(value -> Arguments.of(key, value)));
     }
@@ -924,9 +949,7 @@ class BBjSecurityConfigurationPropertiesTest {
           Arguments.of("admin.timeout-seconds", 0, 1, 9999),
           Arguments.of("admin.timeout-seconds", 10000, 1, 9999),
           Arguments.of("token.minutes", 0, 1, Integer.MAX_VALUE),
-          Arguments.of("token.minutes", -1, 1, Integer.MAX_VALUE),
-          Arguments.of("two-factor.pending-seconds", 0, 1, Integer.MAX_VALUE),
-          Arguments.of("two-factor.pending-seconds", -1, 1, Integer.MAX_VALUE));
+          Arguments.of("token.minutes", -1, 1, Integer.MAX_VALUE));
     }
 
     private static Stream<Arguments> invalidAdminStringValues() {
@@ -941,6 +964,11 @@ class BBjSecurityConfigurationPropertiesTest {
 
     private static Stream<Arguments> invalidCodePathValues() {
       return Stream.of(Arguments.of("[\"/sign-in/code\"]"), Arguments.of("{a = 1}"),
+          Arguments.of("5"), Arguments.of("true"));
+    }
+
+    private static Stream<Arguments> invalidRedirectUrlValues() {
+      return Stream.of(Arguments.of("[\"https://app.example.com/reset\"]"), Arguments.of("{a = 1}"),
           Arguments.of("5"), Arguments.of("true"));
     }
 
