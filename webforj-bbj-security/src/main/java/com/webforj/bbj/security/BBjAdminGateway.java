@@ -107,11 +107,11 @@ public final class BBjAdminGateway {
    *
    * <p>
    * The call blocks until the Admin API answers or the time limit passes. The principal of the
-   * session carries the username the Admin API reports, the names of the BBj security groups of
-   * the user as roles, and the names of the {@link BBjPermissions} the user holds as authorities.
-   * The session expires after the configured token lifetime, counted from the start of the call.
-   * When the username, the group names or the permissions cannot be read after the token was
-   * issued, the token is ended.
+   * session carries the username the Admin API reports, the names of the BBj security groups of the
+   * user as roles, and the names of the {@link BBjPermissions} the user holds as authorities. The
+   * session expires after the configured token lifetime, counted from the start of the call. When
+   * the username, the group names or the permissions cannot be read after the token was issued, the
+   * token is ended.
    * </p>
    *
    * @param userName the username

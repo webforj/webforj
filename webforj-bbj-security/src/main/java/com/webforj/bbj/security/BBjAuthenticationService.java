@@ -83,8 +83,7 @@ public final class BBjAuthenticationService {
    *
    * <p>
    * After a successful sign in the login token of the session this service held and the login token
-   * of the session store held are ended, each once, unless it is the token of the new
-   * session.
+   * of the session store held are ended, each once, unless it is the token of the new session.
    * </p>
    *
    * <p>
