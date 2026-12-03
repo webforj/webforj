@@ -31,6 +31,7 @@ public final class BBjSecurity {
    * The key under which the {@link BBjAuthenticationService} is stored in the object table.
    */
   public static final String SERVICE_KEY = BBjAuthenticationService.class.getName();
+  private static final String USER_NAME = "userName";
 
   private BBjSecurity() {}
 
@@ -58,7 +59,7 @@ public final class BBjSecurity {
    * @throws NullPointerException if any parameter is {@code null}
    */
   public static BBjLoginStatus login(String userName, String password) {
-    Objects.requireNonNull(userName, "userName");
+    Objects.requireNonNull(userName, USER_NAME);
     Objects.requireNonNull(password, "password");
 
     return openLocationOfStatus(sendLogin(userName, password));
@@ -89,7 +90,7 @@ public final class BBjSecurity {
    */
   public static BBjLoginStatus login(String userName, String password,
       Function<Boolean, String> codeProvider) {
-    Objects.requireNonNull(userName, "userName");
+    Objects.requireNonNull(userName, USER_NAME);
     Objects.requireNonNull(password, "password");
     Objects.requireNonNull(codeProvider, "codeProvider");
 
@@ -255,7 +256,7 @@ public final class BBjSecurity {
    * @throws NullPointerException if {@code userName} is {@code null}
    */
   public static boolean requestPasswordReset(String userName) {
-    Objects.requireNonNull(userName, "userName");
+    Objects.requireNonNull(userName, USER_NAME);
 
     return getService().map(it -> it.requestPasswordReset(userName)).orElse(false);
   }
