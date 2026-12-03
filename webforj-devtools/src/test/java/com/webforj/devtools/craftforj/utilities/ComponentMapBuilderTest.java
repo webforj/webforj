@@ -13,11 +13,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
-import com.webforj.App;
+import com.webforj.Environment;
 import com.webforj.component.ComponentSourceRegistry;
 import com.webforj.component.ComponentSourceRegistry.SourcePoint;
 import com.webforj.component.element.Element;
 import com.webforj.component.window.Frame;
+import com.webforj.component.window.Window;
 import com.webforj.devtools.craftforj.model.ComponentMeta;
 import com.webforj.devtools.craftforj.source.parser.SourceParserService;
 import com.webforj.devtools.craftforj.source.resolver.SourceFileResolver;
@@ -34,8 +35,7 @@ class ComponentMapBuilderTest {
 
   private ComponentMeta buildSingleComponentMeta(Frame frame, Element element,
       SourceParserService parserService) {
-    try (MockedStatic<App> appMock = mockStatic(App.class)) {
-      appMock.when(App::getFrames).thenReturn(List.of(frame));
+    try (MockedStatic<Environment> environment = ComponentTreeTest.createWindows(frame)) {
 
       ComponentMapBuilder builder = new ComponentMapBuilder(parserService);
       Map<String, List<ComponentMeta>> map = builder.buildComponentMap();
@@ -339,6 +339,90 @@ class ComponentMapBuilderTest {
 
       assertNull(meta.getSource());
       assertNull(meta.getUsageSource());
+    }
+  }
+
+  @Test
+  @DisplayName("should map a top level window that is not a frame and what it holds")
+  void shouldMapWindowThatIsNotFrame() {
+    Element element = newElement();
+    Window window = mock(Window.class);
+    when(window.getComponentId()).thenReturn("window-1");
+    when(window.getClientComponentId()).thenReturn("dwc-9");
+    when(window.getComponents()).thenReturn(List.of(element));
+
+    try (MockedStatic<Environment> environment = ComponentTreeTest.createWindows(window)) {
+      Map<String, List<ComponentMeta>> map =
+          new ComponentMapBuilder(mock(SourceParserService.class)).buildComponentMap();
+
+      assertEquals("window-1", map.get("dwc-9").get(0).getId());
+      assertNotNull(map.get("dwc-1"));
+    }
+  }
+
+  @Test
+  @DisplayName("should name a component after its origin, at the place that was created")
+  void shouldMapComponentAtItsOrigin() {
+    Element element = newElement();
+    Frame frame = newFrame(element);
+    SourceParserService parserService = mock(SourceParserService.class);
+
+    StringBuilder origin = new StringBuilder();
+    SourcePoint library = new SourcePoint("com.vendor.Library", "Library.java", 7);
+    SourcePoint creation = new SourcePoint(CREATION_CLASS, "MyView.java", 10);
+
+    try (
+        MockedStatic<ComponentSourceRegistry> registryMock =
+            mockStatic(ComponentSourceRegistry.class);
+        MockedStatic<SourceFileResolver> resolverMock = mockStatic(SourceFileResolver.class)) {
+      registryMock.when(() -> ComponentSourceRegistry.getOrigin(element)).thenReturn(origin);
+      registryMock.when(() -> ComponentSourceRegistry.getSourceChain(element))
+          .thenReturn(List.of(library));
+      registryMock.when(() -> ComponentSourceRegistry.getSourceChain(origin))
+          .thenReturn(List.of(creation));
+      resolverMock
+          .when(() -> SourceFileResolver.resolve(CREATION_CLASS, SourceFileResolver.ALL_EXTENSIONS))
+          .thenReturn(CREATION_FILE);
+
+      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+
+      assertEquals("StringBuilder", meta.getDisplayName());
+      assertEquals(element.getClass().getName(), meta.getComponentType());
+      assertEquals(element.getClass().getName(), meta.getCompositeComponentType());
+      assertEquals(CREATION_FILE, meta.getSource().getFile());
+      assertEquals(10, meta.getSource().getLine());
+      assertEquals(CREATION_CLASS, meta.getSource().getDeclaringClass());
+      assertEquals(element.getClass().getName(), meta.getSource().getComponentType());
+    }
+  }
+
+  @Test
+  @DisplayName("should keep the source of the component when its origin has none")
+  void shouldKeepSourceOfComponentWhenOriginHasNone() {
+    Element element = newElement();
+    Frame frame = newFrame(element);
+    SourceParserService parserService = mock(SourceParserService.class);
+
+    StringBuilder origin = new StringBuilder();
+    SourcePoint creation = new SourcePoint(CREATION_CLASS, "MyView.java", 10);
+
+    try (
+        MockedStatic<ComponentSourceRegistry> registryMock =
+            mockStatic(ComponentSourceRegistry.class);
+        MockedStatic<SourceFileResolver> resolverMock = mockStatic(SourceFileResolver.class)) {
+      registryMock.when(() -> ComponentSourceRegistry.getOrigin(element)).thenReturn(origin);
+      registryMock.when(() -> ComponentSourceRegistry.getSourceChain(element))
+          .thenReturn(List.of(creation));
+      registryMock.when(() -> ComponentSourceRegistry.getSourceChain(origin)).thenReturn(List.of());
+      resolverMock
+          .when(() -> SourceFileResolver.resolve(CREATION_CLASS, SourceFileResolver.ALL_EXTENSIONS))
+          .thenReturn(CREATION_FILE);
+
+      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+
+      assertEquals("StringBuilder", meta.getDisplayName());
+      assertEquals(CREATION_FILE, meta.getSource().getFile());
+      assertEquals(10, meta.getSource().getLine());
     }
   }
 }

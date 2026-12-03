@@ -52,6 +52,44 @@ public final class ComponentSourceRegistry {
   }
 
   /**
+   * Sets the object a component stands for.
+   *
+   * <p>
+   * A library that builds its own types on webforJ components creates the component itself, away
+   * from the code of the application. The origin is the object of the library the application
+   * created, and the place it was created at is the place the application knows. The component does
+   * not keep its origin alive. Once the application lets go of the origin, the component stands for
+   * itself again.
+   * </p>
+   *
+   * @param component the component
+   * @param origin the object the component stands for
+   *
+   * @since 26.10
+   */
+  public static void setOrigin(Object component, Object origin) {
+    Storage storage = getStorage();
+    synchronized (storage) {
+      storage.putOrigin(component, origin);
+    }
+  }
+
+  /**
+   * Gets the object a component stands for.
+   *
+   * @param component the component
+   * @return the origin, or {@code null} when the component stands for itself
+   *
+   * @since 26.10
+   */
+  public static Object getOrigin(Object component) {
+    Storage storage = getStorage();
+    synchronized (storage) {
+      return storage.getOrigin(component);
+    }
+  }
+
+  /**
    * Finds the source point where a component was instantiated.
    *
    * @param component the component
@@ -275,15 +313,23 @@ public final class ComponentSourceRegistry {
   private static final class Storage {
 
     private final Map<Key, Entry> entries = new HashMap<>();
+    private final Map<Key, WeakReference<Object>> origins = new HashMap<>();
     private final ReferenceQueue<Object> collected = new ReferenceQueue<>();
 
     void put(Object component, List<SourceFrame> chain) {
-      // The chain of a component that was garbage collected can never be asked for again
-      for (Object key = collected.poll(); key != null; key = collected.poll()) {
-        entries.remove(key);
-      }
-
+      removeCollected();
       entries.put(new Key(component, collected), new Entry(chain, System.currentTimeMillis()));
+    }
+
+    void putOrigin(Object component, Object origin) {
+      removeCollected();
+      origins.put(new Key(component, collected), new WeakReference<>(origin));
+    }
+
+    Object getOrigin(Object component) {
+      WeakReference<Object> origin = origins.get(new Key(component, null));
+
+      return origin == null ? null : origin.get();
     }
 
     List<SourceFrame> get(Object component) {
@@ -296,6 +342,13 @@ public final class ComponentSourceRegistry {
       Entry entry = entries.get(new Key(component, null));
 
       return entry == null ? -1 : entry.time;
+    }
+
+    private void removeCollected() {
+      for (Object key = collected.poll(); key != null; key = collected.poll()) {
+        entries.remove(key);
+        origins.remove(key);
+      }
     }
   }
 

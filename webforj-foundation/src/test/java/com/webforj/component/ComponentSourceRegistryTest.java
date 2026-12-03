@@ -3,6 +3,7 @@ package com.webforj.component;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -139,5 +140,32 @@ class ComponentSourceRegistryTest {
 
     assertNotNull(ComponentSourceRegistry.getSourcePoint(first));
     assertNull(ComponentSourceRegistry.getSourcePoint(second));
+  }
+
+  @Test
+  void shouldReturnNullOriginForComponentWithoutOrigin() {
+    assertNull(ComponentSourceRegistry.getOrigin(new Object()));
+  }
+
+  @Test
+  void shouldReturnOriginOfComponent() {
+    Object component = new Object();
+    Object origin = new Object();
+
+    ComponentSourceRegistry.setOrigin(component, origin);
+
+    assertSame(origin, ComponentSourceRegistry.getOrigin(component));
+  }
+
+  @Test
+  void shouldKeepOriginsOfEqualComponentsApart() {
+    String first = new String("same");
+    String second = new String("same");
+    Object origin = new Object();
+
+    ComponentSourceRegistry.setOrigin(first, origin);
+
+    assertSame(origin, ComponentSourceRegistry.getOrigin(first));
+    assertNull(ComponentSourceRegistry.getOrigin(second));
   }
 }

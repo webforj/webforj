@@ -1,10 +1,13 @@
 package com.webforj.devtools.craftforj.utilities;
 
-import com.webforj.App;
+import com.basis.bbj.proxies.sysgui.BBjTopLevelWindow;
+import com.basis.startup.type.BBjException;
+import com.basis.startup.type.BBjVector;
+import com.webforj.Environment;
 import com.webforj.component.Component;
 import com.webforj.component.ComponentUtil;
 import com.webforj.component.Composite;
-import com.webforj.component.window.Frame;
+import com.webforj.component.window.Window;
 import com.webforj.concern.HasComponents;
 import com.webforj.concern.HasPrefix;
 import com.webforj.concern.HasSuffix;
@@ -22,18 +25,50 @@ import java.util.Set;
  */
 public final class ComponentTree {
 
+  private static final System.Logger LOGGER = System.getLogger(ComponentTree.class.getName());
+
   private ComponentTree() {}
+
+  /**
+   * Finds the top level windows of the application.
+   *
+   * <p>
+   * A frame is one kind of top level window. An application may create others, and their components
+   * are part of the application as much as those of a frame.
+   * </p>
+   *
+   * @return every top level window that belongs to a webforJ window
+   *
+   * @since 26.10
+   */
+  public static List<Window> findWindows() {
+    List<Window> found = new ArrayList<>();
+    try {
+      BBjVector windows = Environment.getCurrent().getSysGui().getWindows();
+      for (int i = 0; i < windows.size(); i++) {
+        if (windows.get(i) instanceof BBjTopLevelWindow topLevelWindow
+            && topLevelWindow.getUserData() instanceof Window window) {
+          found.add(window);
+        }
+      }
+    } catch (BBjException e) {
+      LOGGER.log(System.Logger.Level.WARNING, "Could not read the windows of the application", e);
+    }
+
+    return found;
+  }
 
   /**
    * Finds every component of the application.
    *
-   * @return the components of every frame that are not destroyed, a parent before what it holds
+   * @return the components of every top level window that are not destroyed, a parent before what
+   *         it holds
    */
   public static List<Component> findAll() {
     List<Component> found = new ArrayList<>();
     Set<Component> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-    for (Frame frame : App.getFrames()) {
-      collect(frame, seen, found);
+    for (Window window : findWindows()) {
+      collect(window, seen, found);
     }
 
     return found;

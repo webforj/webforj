@@ -7,13 +7,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
-import com.webforj.App;
+import com.basis.bbj.proxies.BBjSysGui;
+import com.basis.bbj.proxies.sysgui.BBjTopLevelWindow;
+import com.basis.startup.type.BBjException;
+import com.basis.startup.type.BBjVector;
+import com.webforj.Environment;
 import com.webforj.component.Component;
 import com.webforj.component.Composite;
 import com.webforj.component.button.Button;
 import com.webforj.component.icons.Icon;
 import com.webforj.component.layout.flexlayout.FlexLayout;
 import com.webforj.component.window.Frame;
+import com.webforj.component.window.Window;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +33,35 @@ class ComponentTreeTest {
 
     Card() {
       getBoundComponent().add(action);
+    }
+  }
+
+  /**
+   * Creates the top level windows of an application, one for each given owner.
+   *
+   * @param owners what each top level window holds as its user data
+   * @return the mocked environment, to be closed by the test
+   */
+  static MockedStatic<Environment> createWindows(Object... owners) {
+    try {
+      List<BBjTopLevelWindow> windows = new ArrayList<>();
+      for (Object owner : owners) {
+        BBjTopLevelWindow window = mock(BBjTopLevelWindow.class);
+        when(window.getUserData()).thenReturn(owner);
+        windows.add(window);
+      }
+
+      BBjSysGui sysGui = mock(BBjSysGui.class);
+      when(sysGui.getWindows()).thenReturn(new BBjVector(windows));
+      Environment current = mock(Environment.class);
+      when(current.getSysGui()).thenReturn(sysGui);
+
+      MockedStatic<Environment> environment = mockStatic(Environment.class);
+      environment.when(Environment::getCurrent).thenReturn(current);
+
+      return environment;
+    } catch (BBjException e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -77,8 +112,7 @@ class ComponentTreeTest {
     Frame frame = mock(Frame.class);
     when(frame.getComponents()).thenReturn(List.of(destroyed, kept));
 
-    try (MockedStatic<App> app = mockStatic(App.class)) {
-      app.when(App::getFrames).thenReturn(List.of(frame));
+    try (MockedStatic<Environment> environment = createWindows(frame)) {
 
       assertEquals(List.of(frame, kept), ComponentTree.findAll());
       assertTrue(ComponentLocator.findById(held.getComponentId()).isEmpty());
@@ -93,8 +127,7 @@ class ComponentTreeTest {
     Frame frame = mock(Frame.class);
     when(frame.getComponents()).thenReturn(List.of(layout));
 
-    try (MockedStatic<App> app = mockStatic(App.class)) {
-      app.when(App::getFrames).thenReturn(List.of(frame));
+    try (MockedStatic<Environment> environment = createWindows(frame)) {
 
       List<Component> all = ComponentTree.findAll();
 
@@ -106,6 +139,32 @@ class ComponentTreeTest {
       assertTrue(ComponentLocator.findById("missing").isEmpty());
       assertTrue(ComponentLocator.findById("").isEmpty());
       assertTrue(ComponentLocator.findById(null).isEmpty());
+    }
+  }
+
+  @Test
+  @DisplayName("should find every top level window, a frame or not, and leave out other windows")
+  void shouldFindWindows() {
+    Frame frame = mock(Frame.class);
+    Window window = mock(Window.class);
+
+    try (MockedStatic<Environment> environment = createWindows(frame, "not a window", window)) {
+      assertEquals(List.of(frame, window), ComponentTree.findWindows());
+    }
+  }
+
+  @Test
+  @DisplayName("should find the components of a top level window that is not a frame")
+  void shouldFindAllBelowWindow() {
+    Button save = new Button("Save");
+    Window window = mock(Window.class);
+    when(window.getComponents()).thenReturn(List.of(save));
+
+    try (MockedStatic<Environment> environment = createWindows(window)) {
+      List<Component> all = ComponentTree.findAll();
+
+      assertSame(window, all.get(0));
+      assertSame(save, ComponentLocator.findById(save.getComponentId()).orElseThrow());
     }
   }
 }
