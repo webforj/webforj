@@ -20,5 +20,8 @@ public enum BBjLoginStatus {
   TWO_FACTOR_REQUIRED,
 
   /** The code step cannot go on. The user signs in again with the password. */
-  CODE_EXPIRED
+  CODE_EXPIRED,
+
+  /** BBj blocks 2 factor code checks for the user for a while. The user tries again later. */
+  THROTTLED
 }
