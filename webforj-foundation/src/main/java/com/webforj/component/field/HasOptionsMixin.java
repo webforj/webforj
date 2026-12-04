@@ -7,6 +7,7 @@ import com.webforj.bridge.ComponentAccessor;
 import com.webforj.exceptions.WebforjRuntimeException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Represents a mixin for a DWC field with a list spinner.
@@ -18,6 +19,7 @@ class HasOptionsMixin implements HasOptions<HasOptionsMixin> {
   private final DwcField<?, ?> field;
   private List<String> list = new ArrayList<>();
   private int optionIndex = 0;
+  private boolean optionIndexSet = false;
 
   /**
    * Creates a new instance of the mixin.
@@ -71,6 +73,7 @@ class HasOptionsMixin implements HasOptions<HasOptionsMixin> {
   public HasOptionsMixin setOptionIndex(int index) {
     int size = list.size();
     this.optionIndex = size > 0 ? index % size : 0;
+    this.optionIndexSet = true;
     BBjListSpinner spinner = inferListSpinner();
 
     if (spinner != null) {
@@ -105,23 +108,37 @@ class HasOptionsMixin implements HasOptions<HasOptionsMixin> {
 
   void onAttach() {
     boolean hasOptions = list != null && !list.isEmpty();
-    String text = hasOptions && optionIndex == 0 ? field.getText() : "";
+    BBjListSpinner spinner = hasOptions ? inferListSpinner() : null;
+    Optional<String> text;
+    try {
+      text = hasOptions && !optionIndexSet ? Optional.of(spinner.getText()) : Optional.empty();
+    } catch (BBjException e) {
+      throw new WebforjRuntimeException(e);
+    }
 
     if (hasOptions) {
       setOptions(list);
     }
 
-    if (optionIndex != 0) {
+    if (hasOptions && optionIndexSet) {
       setOptionIndex(optionIndex);
-    } else if (!text.isEmpty()) {
-      int index = list.indexOf(text);
+      return;
+    }
+
+    text.ifPresent(it -> {
+      int index = list.indexOf(it);
 
       if (index >= 0) {
         setOptionIndex(index);
-      } else {
-        field.setText(text);
+        return;
       }
-    }
+
+      try {
+        spinner.setText(it);
+      } catch (BBjException e) {
+        throw new WebforjRuntimeException(e);
+      }
+    });
   }
 
   BBjListSpinner inferListSpinner() {

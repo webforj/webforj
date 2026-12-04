@@ -95,8 +95,8 @@ class HasOptionsMixinTest {
 
       mixin.onAttach();
 
-      InOrder order = inOrder(field, spinner);
-      order.verify(field).getText();
+      InOrder order = inOrder(spinner);
+      order.verify(spinner).getText();
       order.verify(spinner).setSpinList(any(BBjVector.class));
       order.verify(spinner).setListIndex(expectedIndex);
       verify(field, never()).setText(any());
@@ -105,7 +105,7 @@ class HasOptionsMixinTest {
     @Test
     void shouldSendIndexOfExactMatchWhenFieldHasNoMask() throws BBjException {
       DwcField<?, ?> field = mock(DwcField.class);
-      when(field.getText()).thenReturn("PRJ003");
+      when(spinner.getText()).thenReturn("PRJ003");
       HasOptionsMixin mixin = createMixin(field);
 
       mixin.onAttach();
@@ -122,10 +122,42 @@ class HasOptionsMixinTest {
 
       mixin.onAttach();
 
-      InOrder order = inOrder(spinner, field);
+      InOrder order = inOrder(spinner);
       order.verify(spinner).setSpinList(any(BBjVector.class));
-      order.verify(field).setText("XYZ-999");
+      order.verify(spinner).setText("XYZ-999");
       verify(spinner, never()).setListIndex(anyInt());
+      verify(field, never()).setText(any());
+    }
+
+    @Test
+    void shouldWriteRawHtmlTextBackUnchangedWhenNoOptionMatches() throws BBjException {
+      String raw = "<html>&lt;html&gt;Draft&lt;/html&gt;</html>";
+      DwcMaskedField<?, ?> field = createMaskedField(raw, "AAA-000");
+      HasOptionsMixin mixin = createMixin(field);
+
+      mixin.onAttach();
+
+      InOrder order = inOrder(spinner);
+      order.verify(spinner).setSpinList(any(BBjVector.class));
+      order.verify(spinner).setText(raw);
+      verify(spinner, never()).setListIndex(anyInt());
+      verify(field, never()).setText(any());
+    }
+
+    @Test
+    void shouldKeepExplicitIndexZeroWhenTextMatchesAnotherOption() throws BBjException {
+      DwcMaskedField<?, ?> field = createMaskedField("PRJ002", "AAA-000");
+      HasOptionsMixin mixin = createMixin(field);
+      mixin.setOptionIndex(0);
+      clearInvocations(spinner);
+
+      mixin.onAttach();
+
+      verify(spinner).setListIndex(0);
+      verify(spinner, never()).setListIndex(1);
+      verify(spinner, never()).getText();
+      verify(spinner, never()).setText(any());
+      verify(field, never()).setText(any());
     }
 
     @Test
@@ -172,9 +204,9 @@ class HasOptionsMixinTest {
           Arguments.of("PRJ003", "", 2));
     }
 
-    private DwcMaskedField<?, ?> createMaskedField(String text, String mask) {
+    private DwcMaskedField<?, ?> createMaskedField(String text, String mask) throws BBjException {
       DwcMaskedField<?, ?> field = mock(DwcMaskedField.class);
-      when(field.getText()).thenReturn(text);
+      when(spinner.getText()).thenReturn(text);
       when(field.getMask()).thenReturn(mask);
 
       return field;
