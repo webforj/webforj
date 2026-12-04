@@ -548,12 +548,18 @@ public class GoogleChart extends ElementComposite
             return;
           }
 
-          lastWidth = width;
-          lastHeight = height;
-          if (!scheduled) {
-            scheduled = true;
-            requestAnimationFrame(() => {
-              scheduled = false;
+          if (component.___resizeFrame__ == null) {
+            component.___resizeFrame__ = requestAnimationFrame(() => {
+              component.___resizeFrame__ = null;
+              const frameWidth = component.clientWidth;
+              const frameHeight = component.clientHeight;
+              if (frameWidth === 0 || frameHeight === 0
+                  || (frameWidth === lastWidth && frameHeight === lastHeight)) {
+                return;
+              }
+
+              lastWidth = frameWidth;
+              lastHeight = frameHeight;
               component.redraw();
             });
           }
