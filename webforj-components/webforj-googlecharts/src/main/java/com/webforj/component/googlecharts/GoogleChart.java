@@ -539,27 +539,34 @@ public class GoogleChart extends ElementComposite
           component.___resizeFrame__ = null;
         }
 
-        let lastWidth = component.clientWidth;
-        let lastHeight = component.clientHeight;
+        const measure = () => {
+          const style = getComputedStyle(component);
+          return {
+            width: Math.round(component.clientWidth - (parseFloat(style.paddingLeft) || 0)
+                - (parseFloat(style.paddingRight) || 0)),
+            height: Math.round(component.clientHeight - (parseFloat(style.paddingTop) || 0)
+                - (parseFloat(style.paddingBottom) || 0))
+          };
+        };
+
+        let last = measure();
         component.___resizeObserver__ = new ResizeObserver(() => {
-          const width = component.clientWidth;
-          const height = component.clientHeight;
-          if (width === 0 || height === 0 || (width === lastWidth && height === lastHeight)) {
+          const size = measure();
+          if (size.width <= 0 || size.height <= 0
+              || (size.width === last.width && size.height === last.height)) {
             return;
           }
 
           if (component.___resizeFrame__ == null) {
             component.___resizeFrame__ = requestAnimationFrame(() => {
               component.___resizeFrame__ = null;
-              const frameWidth = component.clientWidth;
-              const frameHeight = component.clientHeight;
-              if (frameWidth === 0 || frameHeight === 0
-                  || (frameWidth === lastWidth && frameHeight === lastHeight)) {
+              const frameSize = measure();
+              if (frameSize.width <= 0 || frameSize.height <= 0
+                  || (frameSize.width === last.width && frameSize.height === last.height)) {
                 return;
               }
 
-              lastWidth = frameWidth;
-              lastHeight = frameHeight;
+              last = frameSize;
               component.redraw();
             });
           }

@@ -171,19 +171,51 @@ class GoogleChartTest {
       assertTrue(script.contains("""
           component.___resizeFrame__ = requestAnimationFrame(() => {
                 component.___resizeFrame__ = null;
-                const frameWidth = component.clientWidth;
-                const frameHeight = component.clientHeight;
-                if (frameWidth === 0 || frameHeight === 0
-                    || (frameWidth === lastWidth && frameHeight === lastHeight)) {
+                const frameSize = measure();
+                if (frameSize.width <= 0 || frameSize.height <= 0
+                    || (frameSize.width === last.width && frameSize.height === last.height)) {
                   return;
                 }
 
-                lastWidth = frameWidth;
-                lastHeight = frameHeight;
+                last = frameSize;
                 component.redraw();
               });
           """.stripTrailing()));
-      assertFalse(script.contains("lastWidth = width;"));
+      assertFalse(script.contains("last = size;"));
+    }
+
+    @Test
+    void shouldMeasureContentBoxInSeedObserverAndFrame() {
+      GoogleChart mock = spy(GoogleChart.class);
+      Element element = mock(Element.class);
+      when(mock.getOriginalElement()).thenReturn(element);
+
+      mock.getEventListeners(GoogleChartReadyEvent.class)
+          .forEach(listener -> listener.onEvent(new GoogleChartReadyEvent(mock, new HashMap<>())));
+
+      ArgumentCaptor<String> scripts = ArgumentCaptor.forClass(String.class);
+      verify(element, atLeastOnce()).executeJsAsync(scripts.capture());
+      String script = String.join("\n", scripts.getAllValues());
+      assertTrue(script.contains("""
+          const measure = () => {
+            const style = getComputedStyle(component);
+            return {
+              width: Math.round(component.clientWidth - (parseFloat(style.paddingLeft) || 0)
+                  - (parseFloat(style.paddingRight) || 0)),
+              height: Math.round(component.clientHeight - (parseFloat(style.paddingTop) || 0)
+                  - (parseFloat(style.paddingBottom) || 0))
+            };
+          };
+
+          let last = measure();
+          component.___resizeObserver__ = new ResizeObserver(() => {
+            const size = measure();
+            if (size.width <= 0 || size.height <= 0
+                || (size.width === last.width && size.height === last.height)) {
+              return;
+            }
+          """));
+      assertEquals(3, script.split("measure\\(\\)", -1).length - 1);
     }
   }
 }
