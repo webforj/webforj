@@ -156,5 +156,34 @@ class GoogleChartTest {
       assertTrue(script.contains("cancelAnimationFrame(component.___resizeFrame__)"));
     }
 
+    @Test
+    void shouldReadSizeInsideFrameAndStoreItOnlyWithRedraw() {
+      GoogleChart mock = spy(GoogleChart.class);
+      Element element = mock(Element.class);
+      when(mock.getOriginalElement()).thenReturn(element);
+
+      mock.getEventListeners(GoogleChartReadyEvent.class)
+          .forEach(listener -> listener.onEvent(new GoogleChartReadyEvent(mock, new HashMap<>())));
+
+      ArgumentCaptor<String> scripts = ArgumentCaptor.forClass(String.class);
+      verify(element, atLeastOnce()).executeJsAsync(scripts.capture());
+      String script = String.join("\n", scripts.getAllValues());
+      assertTrue(script.contains("""
+          component.___resizeFrame__ = requestAnimationFrame(() => {
+                component.___resizeFrame__ = null;
+                const frameWidth = component.clientWidth;
+                const frameHeight = component.clientHeight;
+                if (frameWidth === 0 || frameHeight === 0
+                    || (frameWidth === lastWidth && frameHeight === lastHeight)) {
+                  return;
+                }
+
+                lastWidth = frameWidth;
+                lastHeight = frameHeight;
+                component.redraw();
+              });
+          """.stripTrailing()));
+      assertFalse(script.contains("lastWidth = width;"));
+    }
   }
 }
