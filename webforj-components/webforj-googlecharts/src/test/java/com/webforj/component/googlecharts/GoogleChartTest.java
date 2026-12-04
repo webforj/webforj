@@ -124,5 +124,37 @@ class GoogleChartTest {
       assertFalse(scripts.getValue().contains("removeEventListener"));
       assertEquals(List.of(false), destroyedDuringScript);
     }
+
+    @Test
+    void shouldCancelPendingFrameWhenElementIsDestroyed() {
+      GoogleChart mock = spy(GoogleChart.class);
+      Element element = mock(Element.class);
+      when(mock.getOriginalElement()).thenReturn(element);
+
+      mock.destroy();
+
+      ArgumentCaptor<String> scripts = ArgumentCaptor.forClass(String.class);
+      verify(element).executeJsAsync(scripts.capture());
+      assertTrue(scripts.getValue().contains("cancelAnimationFrame(component.___resizeFrame__)"));
+      assertTrue(scripts.getValue().contains("component.___resizeFrame__ = null"));
+    }
+
+    @Test
+    void shouldKeepPendingFrameOnElementAndCancelFrameOfReplacedObserver() {
+      GoogleChart mock = spy(GoogleChart.class);
+      Element element = mock(Element.class);
+      when(mock.getOriginalElement()).thenReturn(element);
+
+      mock.getEventListeners(GoogleChartReadyEvent.class)
+          .forEach(listener -> listener.onEvent(new GoogleChartReadyEvent(mock, new HashMap<>())));
+
+      ArgumentCaptor<String> scripts = ArgumentCaptor.forClass(String.class);
+      verify(element, atLeastOnce()).executeJsAsync(scripts.capture());
+      String script = String.join("\n", scripts.getAllValues());
+      assertTrue(script.contains("component.___resizeFrame__ = requestAnimationFrame"));
+      assertTrue(script.contains("component.___resizeFrame__ = null;\n"));
+      assertTrue(script.contains("cancelAnimationFrame(component.___resizeFrame__)"));
+    }
+
   }
 }
