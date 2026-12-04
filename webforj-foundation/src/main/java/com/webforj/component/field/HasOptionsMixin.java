@@ -104,12 +104,23 @@ class HasOptionsMixin implements HasOptions<HasOptionsMixin> {
   }
 
   void onAttach() {
-    if (list != null && !list.isEmpty()) {
+    boolean hasOptions = list != null && !list.isEmpty();
+    String text = hasOptions && optionIndex == 0 ? field.getText() : "";
+
+    if (hasOptions) {
       setOptions(list);
     }
 
     if (optionIndex != 0) {
       setOptionIndex(optionIndex);
+    } else if (!text.isEmpty()) {
+      int index = list.indexOf(text);
+
+      if (index >= 0) {
+        setOptionIndex(index);
+      } else {
+        field.setText(text);
+      }
     }
   }
 
