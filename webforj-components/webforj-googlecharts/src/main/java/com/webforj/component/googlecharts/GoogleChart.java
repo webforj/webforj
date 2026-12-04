@@ -517,6 +517,11 @@ public class GoogleChart extends ElementComposite
           component.___resizeObserver__.disconnect();
           component.___resizeObserver__ = null;
         }
+
+        if (component && component.___resizeFrame__ != null) {
+          cancelAnimationFrame(component.___resizeFrame__);
+          component.___resizeFrame__ = null;
+        }
         """;
     getOriginalElement().executeJsAsync(script);
 
@@ -529,9 +534,13 @@ public class GoogleChart extends ElementComposite
           component.___resizeObserver__.disconnect();
         }
 
+        if (component.___resizeFrame__ != null) {
+          cancelAnimationFrame(component.___resizeFrame__);
+          component.___resizeFrame__ = null;
+        }
+
         let lastWidth = component.clientWidth;
         let lastHeight = component.clientHeight;
-        let scheduled = false;
         component.___resizeObserver__ = new ResizeObserver(() => {
           const width = component.clientWidth;
           const height = component.clientHeight;
