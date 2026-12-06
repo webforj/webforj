@@ -40,6 +40,7 @@ public abstract class Component {
   private String uuid = "";
   private String name = "";
   private int bbjId = -1;
+  private boolean created = false;
   private boolean attached = false;
   private boolean destroyed = false;
   private Window window;
@@ -210,6 +211,7 @@ public abstract class Component {
 
     this.userData = null;
     this.uuid = "";
+    this.created = false;
     this.attached = false;
     this.destroyed = true;
     this.window = null;
@@ -411,20 +413,34 @@ public abstract class Component {
 
     this.window = window;
 
-    onCreate(window);
-    if (this instanceof LocaleObserver observer) {
-      LocaleObserverRegistry.getCurrent().register(observer);
-    }
-
-    fireGlobalLifecycleEvent(LifecycleEvent.CREATE);
-    if (lifecycleObservers != null) {
-      for (ComponentLifecycleObserver observer : lifecycleObservers) {
-        observer.onComponentLifecycleEvent(this, LifecycleEvent.CREATE);
+    if (!created) {
+      onCreate(window);
+      if (this instanceof LocaleObserver observer) {
+        LocaleObserverRegistry.getCurrent().register(observer);
       }
+
+      fireGlobalLifecycleEvent(LifecycleEvent.CREATE);
+      if (lifecycleObservers != null) {
+        for (ComponentLifecycleObserver observer : lifecycleObservers) {
+          observer.onComponentLifecycleEvent(this, LifecycleEvent.CREATE);
+        }
+      }
+
+      created = true;
     }
 
     this.attached = true;
-    this.onAttach();
+    boolean success = false;
+
+    try {
+      this.onAttach();
+      success = true;
+    } finally {
+      if (!success) {
+        this.attached = false;
+      }
+    }
+
     if (whenAttachedResults != null) {
       whenAttachedResults.forEach(r -> r.complete(this));
       whenAttachedResults = null;
@@ -459,6 +475,7 @@ public abstract class Component {
     for (ComponentLifecycleObserver observer : GlobalObservers.ALL) {
       try {
         observer.onComponentLifecycleEvent(this, event);
+
       } catch (RuntimeException e) {
         System.getLogger(Component.class.getName()).log(System.Logger.Level.ERROR,
             "Global component lifecycle observer " + observer.getClass().getName() + " failed", e);

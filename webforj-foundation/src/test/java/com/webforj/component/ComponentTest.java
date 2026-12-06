@@ -175,4 +175,112 @@ class ComponentTest {
 
     assertNull(component.getOwner());
   }
+
+  @Test
+  @DisplayName("attachment should remain false when onAttach fails")
+  void shouldRemainDetachedWhenAttachFails() {
+    RetryingAttachComponentMock retryingComponent = new RetryingAttachComponentMock();
+
+    assertThrows(IllegalStateException.class, () -> retryingComponent.create(mock(Window.class)));
+
+    assertFalse(retryingComponent.isAttached());
+  }
+
+  @Test
+  @DisplayName("a failed attachment should retry successfully")
+  void shouldRetryAttachmentAfterFailure() {
+    RetryingAttachComponentMock retryingComponent = new RetryingAttachComponentMock();
+
+    assertThrows(IllegalStateException.class, () -> retryingComponent.create(mock(Window.class)));
+    retryingComponent.create(mock(Window.class));
+
+    assertTrue(retryingComponent.isAttached());
+  }
+
+  @Test
+  @DisplayName("onAttach should execute once per attachment attempt")
+  void shouldCountAttachmentAttempts() {
+    RetryingAttachComponentMock retryingComponent = new RetryingAttachComponentMock();
+
+    assertThrows(IllegalStateException.class, () -> retryingComponent.create(mock(Window.class)));
+    retryingComponent.create(mock(Window.class));
+
+    assertEquals(2, retryingComponent.getAttachCount());
+  }
+
+  @Test
+  @DisplayName("pending attachment results should wait for successful attachment")
+  void shouldCompletePendingResultsOnlyAfterSuccessfulAttachment() {
+    RetryingAttachComponentMock retryingComponent = new RetryingAttachComponentMock();
+    PendingResult<Component> result = retryingComponent.whenAttached();
+
+    assertThrows(IllegalStateException.class, () -> retryingComponent.create(mock(Window.class)));
+    assertFalse(result.isDone());
+
+    retryingComponent.create(mock(Window.class));
+
+    assertTrue(result.isDone());
+  }
+
+  @Test
+  @DisplayName("whenAttached should remain pending after failed attachment")
+  void shouldRemainPendingAfterFailedAttachment() {
+    RetryingAttachComponentMock retryingComponent = new RetryingAttachComponentMock();
+
+    assertThrows(IllegalStateException.class, () -> retryingComponent.create(mock(Window.class)));
+
+    PendingResult<Component> result = retryingComponent.whenAttached();
+
+    assertFalse(result.isDone());
+
+    retryingComponent.create(mock(Window.class));
+
+    assertTrue(result.isDone());
+  }
+
+  @Test
+  @DisplayName("creation lifecycle should execute once across attachment retries")
+  void shouldRunCreationLifecycleOnceAcrossAttachmentRetries() {
+    RetryingAttachComponentMock retryingComponent = new RetryingAttachComponentMock();
+    List<LifecycleEvent> events = new ArrayList<>();
+    retryingComponent.addLifecycleObserver((c, event) -> events.add(event));
+
+    assertThrows(IllegalStateException.class, () -> retryingComponent.create(mock(Window.class)));
+    retryingComponent.create(mock(Window.class));
+    retryingComponent.create(mock(Window.class));
+
+    assertEquals(1, retryingComponent.getCreateCount());
+    assertEquals(List.of(LifecycleEvent.CREATE), events);
+  }
+
+  private static class RetryingAttachComponentMock extends Component {
+    private int createCount;
+    private int attachCount;
+
+    int getCreateCount() {
+      return createCount;
+    }
+
+    int getAttachCount() {
+      return attachCount;
+    }
+
+    @Override
+    protected void onCreate(Window window) {
+      createCount++;
+    }
+
+    @Override
+    protected void onDestroy() {
+      // No destruction behavior is needed for this test component.
+    }
+
+    @Override
+    protected void onAttach() {
+      attachCount++;
+      if (attachCount == 1) {
+        throw new IllegalStateException("Attachment failed");
+      }
+    }
+  }
 }
