@@ -208,7 +208,6 @@ public final class AstFinder {
             && isInlineCreation(creation)) {
           return Optional.of(creation);
         }
-
       }
     }
     return Optional.empty();
@@ -349,7 +348,6 @@ public final class AstFinder {
             && !field.getVariables().isEmpty() && matchesFieldType(field, typeNames)) {
           return field.getVariable(0).getNameAsString();
         }
-
       }
     }
 
