@@ -225,7 +225,7 @@ class StylesheetModifierTest {
 
     @Test
     @DisplayName("Should reject appending text already in the stylesheet")
-    void shouldRejectAppendAlreadyPresent() throws IOException {
+    void shouldRejectAppendAlreadyPresent() {
       StylesheetResult result =
           modifier.apply(stylesheet, List.of(append("body {\n  margin: 0;\n}")));
 
