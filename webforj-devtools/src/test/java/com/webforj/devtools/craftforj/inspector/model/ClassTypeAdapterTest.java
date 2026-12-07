@@ -41,7 +41,7 @@ class ClassTypeAdapterTest {
 
   @Test
   @DisplayName("Should write the fully qualified class name")
-  void shouldWriteClassName() throws IOException {
+  void shouldWriteClassName() {
     assertEquals("\"java.lang.Integer\"", adapter.toJson(Integer.class));
   }
 }
