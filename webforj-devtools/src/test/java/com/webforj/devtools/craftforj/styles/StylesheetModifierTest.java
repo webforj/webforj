@@ -110,8 +110,15 @@ class StylesheetModifierTest {
               append(":root {\n  --dwc-font-family: serif;\n}")));
 
       assertNull(result.getError());
-      assertEquals("@import url('https://fonts.example/a.css');\n" + "body {\n  margin: 1rem;\n}\n"
-          + ":root {\n  --dwc-font-family: serif;\n}\n", Files.readString(stylesheet));
+      assertEquals("""
+          @import url('https://fonts.example/a.css');
+          body {
+            margin: 1rem;
+          }
+          :root {
+            --dwc-font-family: serif;
+          }
+          """, Files.readString(stylesheet));
     }
 
     @Test
@@ -276,10 +283,12 @@ class StylesheetModifierTest {
 
       assertNull(result.getError());
       assertTrue(result.isApplied());
-      assertEquals(
-          "@import url('https://fonts.googleapis.com/css2?family=Orbitron&display=swap');\n"
-              + "body {\n  margin: 0;\n}\n",
-          Files.readString(stylesheet));
+      assertEquals("""
+          @import url('https://fonts.googleapis.com/css2?family=Orbitron&display=swap');
+          body {
+            margin: 0;
+          }
+          """, Files.readString(stylesheet));
     }
 
     @Test
