@@ -47,7 +47,6 @@ class LiveReloadServletContainerInitializerTest {
 
     new LiveReloadServletContainerInitializer().onStartup(Set.of(), context);
 
-    verify(registration).addMappingForUrlPatterns(eq(EnumSet.of(DispatcherType.REQUEST)), eq(false),
-        eq("/*"));
+    verify(registration).addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), false, "/*");
   }
 }
