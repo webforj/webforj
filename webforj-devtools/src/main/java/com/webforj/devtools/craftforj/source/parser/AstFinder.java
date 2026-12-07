@@ -204,11 +204,11 @@ public final class AstFinder {
     for (ObjectCreationExpr creation : cu.findAll(ObjectCreationExpr.class)) {
       if (creation.getRange().isPresent()) {
         int creationLine = creation.getRange().get().begin.line;
-        if (creationLine == lineNumber && matchesType(creation.getType(), creation, typeNames)) {
-          if (isInlineCreation(creation)) {
-            return Optional.of(creation);
-          }
+        if (creationLine == lineNumber && matchesType(creation.getType(), creation, typeNames)
+            && isInlineCreation(creation)) {
+          return Optional.of(creation);
         }
+
       }
     }
     return Optional.empty();
@@ -345,11 +345,11 @@ public final class AstFinder {
     for (FieldDeclaration field : cu.findAll(FieldDeclaration.class)) {
       if (field.getRange().isPresent()) {
         int fieldLine = field.getRange().get().begin.line;
-        if (fieldLine <= lineNumber && fieldLine >= lineNumber - 5) {
-          if (!field.getVariables().isEmpty() && matchesFieldType(field, typeNames)) {
-            return field.getVariable(0).getNameAsString();
-          }
+        if (fieldLine <= lineNumber && fieldLine >= lineNumber - 5
+            && !field.getVariables().isEmpty() && matchesFieldType(field, typeNames)) {
+          return field.getVariable(0).getNameAsString();
         }
+
       }
     }
 
