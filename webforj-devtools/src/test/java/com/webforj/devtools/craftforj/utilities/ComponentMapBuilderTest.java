@@ -33,8 +33,7 @@ class ComponentMapBuilderTest {
   private static final String CREATION_CLASS = "com.example.MyView";
   private static final String CREATION_FILE = "/project/src/main/java/com/example/MyView.java";
 
-  private ComponentMeta buildSingleComponentMeta(Frame frame, Element element,
-      SourceParserService parserService) {
+  private ComponentMeta buildSingleComponentMeta(Frame frame, SourceParserService parserService) {
     try (MockedStatic<Environment> environment = ComponentTreeTest.createWindows(frame)) {
 
       ComponentMapBuilder builder = new ComponentMapBuilder(parserService);
@@ -85,7 +84,7 @@ class ComponentMapBuilderTest {
           .thenReturn(CREATION_FILE);
       when(parserService.extractVariableName(any(), anyInt(), anySet())).thenReturn("view");
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNotNull(meta.getSource());
       assertNull(meta.getUsageSource());
@@ -121,7 +120,7 @@ class ComponentMapBuilderTest {
           .thenReturn(callerFile);
       when(parserService.extractVariableName(any(), anyInt(), anySet())).thenReturn("view");
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNotNull(meta.getUsageSource());
       assertEquals(callerFile, meta.getUsageSource().getFile());
@@ -159,7 +158,7 @@ class ComponentMapBuilderTest {
           .thenReturn(null);
       when(parserService.extractVariableName(any(), anyInt(), anySet())).thenReturn("view");
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNull(meta.getUsageSource());
     }
@@ -198,7 +197,7 @@ class ComponentMapBuilderTest {
           .thenReturn(callerFile);
       when(parserService.extractVariableName(any(), anyInt(), anySet())).thenReturn("view");
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNotNull(meta.getUsageSource());
       assertEquals(callerFile, meta.getUsageSource().getFile());
@@ -231,7 +230,7 @@ class ComponentMapBuilderTest {
               SourceFileResolver.ALL_EXTENSIONS))
           .thenReturn("/project/src/main/kotlin/KotlinView.kt");
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertTrue(meta.isKotlin());
     }
@@ -257,7 +256,7 @@ class ComponentMapBuilderTest {
           .thenReturn(CREATION_FILE);
       when(parserService.extractVariableName(any(), anyInt(), anySet())).thenReturn("view");
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertFalse(meta.isKotlin());
     }
@@ -283,7 +282,7 @@ class ComponentMapBuilderTest {
       resolverMock.when(() -> SourceFileResolver.resolve("com.example.DrawerHeader",
           SourceFileResolver.ALL_EXTENSIONS)).thenReturn(declaringFile);
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNotNull(meta.getSource());
       assertEquals(declaringFile, meta.getSource().getFile());
@@ -312,7 +311,7 @@ class ComponentMapBuilderTest {
       resolverMock.when(() -> SourceFileResolver.resolve("com.example.DrawerHeader",
           SourceFileResolver.ALL_EXTENSIONS)).thenReturn(declaringFile);
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNotNull(meta.getSource());
       assertEquals(declaringFile, meta.getSource().getFile());
@@ -335,7 +334,7 @@ class ComponentMapBuilderTest {
       registryMock.when(() -> ComponentSourceRegistry.getSourceChain(element))
           .thenReturn(List.of(new SourcePoint("com.webforj.kotlin.dsl.ElementsKt", "E.kt", 5)));
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertNull(meta.getSource());
       assertNull(meta.getUsageSource());
@@ -384,7 +383,7 @@ class ComponentMapBuilderTest {
           .when(() -> SourceFileResolver.resolve(CREATION_CLASS, SourceFileResolver.ALL_EXTENSIONS))
           .thenReturn(CREATION_FILE);
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertEquals("StringBuilder", meta.getDisplayName());
       assertEquals(element.getClass().getName(), meta.getComponentType());
@@ -418,7 +417,7 @@ class ComponentMapBuilderTest {
           .when(() -> SourceFileResolver.resolve(CREATION_CLASS, SourceFileResolver.ALL_EXTENSIONS))
           .thenReturn(CREATION_FILE);
 
-      ComponentMeta meta = buildSingleComponentMeta(frame, element, parserService);
+      ComponentMeta meta = buildSingleComponentMeta(frame, parserService);
 
       assertEquals("StringBuilder", meta.getDisplayName());
       assertEquals(CREATION_FILE, meta.getSource().getFile());
