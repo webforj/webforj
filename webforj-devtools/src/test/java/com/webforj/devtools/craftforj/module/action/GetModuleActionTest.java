@@ -1,6 +1,7 @@
 package com.webforj.devtools.craftforj.module.action;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -56,7 +57,7 @@ class GetModuleActionTest {
       params.addProperty("offset", assembled.length());
       Map<String, Object> response = action.handle(params);
       total = (int) response.get("total");
-      assertTrue(payload(response).length() > 0);
+      assertFalse(payload(response).isEmpty());
       assembled.append(payload(response));
     } while (assembled.length() < total);
 
