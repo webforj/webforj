@@ -327,7 +327,7 @@ public class CompileValidator {
     if (content != null) {
       Matcher matcher = PACKAGE_PATTERN.matcher(content);
       if (matcher.find()) {
-        packagePath = matcher.group(1).replace('.', '/') + "/";
+        packagePath = matcher.group(1).replace('.', '/') + '/';
       }
     }
 
