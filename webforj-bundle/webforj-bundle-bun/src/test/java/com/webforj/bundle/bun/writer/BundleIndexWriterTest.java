@@ -2,6 +2,7 @@ package com.webforj.bundle.bun.writer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
@@ -147,7 +148,7 @@ class BundleIndexWriterTest {
 
     writer.write(tmp, Map.of("CardView", List.of("card-B2.js")));
 
-    assertFalse(first.equals(Files.readString(target)), "a changed binding must rewrite the file");
+    assertNotEquals(first, Files.readString(target), "a changed binding must rewrite the file");
   }
 
   private static BundleIndex readIndex(Path classesDir) throws IOException {
