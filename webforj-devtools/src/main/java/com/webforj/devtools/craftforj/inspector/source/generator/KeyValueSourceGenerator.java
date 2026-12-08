@@ -40,15 +40,15 @@ public final class KeyValueSourceGenerator implements SourceGenerator {
     Object key = getKey(value);
     Object val;
 
-    if (value instanceof List<?> list) {
-      if (list.size() < 2) {
-        return null;
+    switch (value) {
+      case List<?> list -> {
+        if (list.size() < 2) {
+          return null;
+        }
+        val = list.get(1);
       }
-      val = list.get(1);
-    } else if (value instanceof Map<?, ?> map) {
-      val = map.get("value");
-    } else {
-      throw new SourceModificationException(
+      case Map<?, ?> map -> val = map.get("value");
+      default -> throw new SourceModificationException(
           "KeyValue property expects List or Map, got: " + value.getClass().getSimpleName());
     }
 

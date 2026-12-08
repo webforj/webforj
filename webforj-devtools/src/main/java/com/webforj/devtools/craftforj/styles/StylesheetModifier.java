@@ -190,37 +190,44 @@ public class StylesheetModifier {
       String error;
       StylesheetChange.Type type = change.getType();
 
-      if (type == StylesheetChange.Type.EDIT) {
-        error = validateEdit(change, content);
-        if (error == null) {
-          content = content.replace(change.getOldText(), change.getNewText());
+      switch (type) {
+        case EDIT -> {
+          error = validateEdit(change, content);
+          if (error == null) {
+            content = content.replace(change.getOldText(), change.getNewText());
+          }
         }
-      } else if (type == StylesheetChange.Type.PREPEND) {
-        error = validateAddition(change, content);
-        if (error == null) {
-          content = prepend(content, change.getText().strip());
+        case PREPEND -> {
+          error = validateAddition(change, content);
+          if (error == null) {
+            content = prepend(content, change.getText().strip());
+          }
         }
-      } else if (type == StylesheetChange.Type.APPEND) {
-        error = validateAddition(change, content);
-        if (error == null) {
-          String separator = content.isEmpty() || content.endsWith("\n") ? "" : "\n";
-          content = content + separator + change.getText().stripTrailing() + "\n";
+        case APPEND -> {
+          error = validateAddition(change, content);
+          if (error == null) {
+            String separator = content.isEmpty() || content.endsWith("\n") ? "" : "\n";
+            content = new StringBuilder(content).append(separator)
+                .append(change.getText().stripTrailing()).append("\n").toString();
+          }
         }
-      } else if (type == StylesheetChange.Type.REGION) {
-        error = StylesheetRegions.validateName(change.getRegion());
-        if (error == null) {
-          RegionPlacement placement =
-              change.getPlacement() == null ? RegionPlacement.START : change.getPlacement();
-          content =
-              StylesheetRegions.write(content, change.getRegion(), change.getText(), placement);
+        case REGION -> {
+          error = StylesheetRegions.validateName(change.getRegion());
+          if (error == null) {
+            RegionPlacement placement =
+                change.getPlacement() == null ? RegionPlacement.START : change.getPlacement();
+            content =
+                StylesheetRegions.write(content, change.getRegion(), change.getText(), placement);
+          }
         }
-      } else if (type == StylesheetChange.Type.REPLACE) {
-        error = change.getText() == null ? "A REPLACE change needs text." : null;
-        if (error == null) {
-          content = change.getText();
+        case REPLACE -> {
+          error = change.getText() == null ? "A REPLACE change needs text." : null;
+          if (error == null) {
+            content = change.getText();
+          }
         }
-      } else {
-        error = "A change is missing its type: expected EDIT, PREPEND, APPEND, REGION or REPLACE.";
+        case null, default -> error =
+            "A change is missing its type: expected EDIT, PREPEND, APPEND, REGION or REPLACE.";
       }
 
       if (error != null) {

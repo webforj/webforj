@@ -43,7 +43,7 @@ class ModuleStoreTest {
   void shouldReadModuleWithDigest() {
     ModuleSource module = new ModuleStore(Map.of("ui", UI)).read("ui");
 
-    assertTrue(module.getBase64().length() > 0);
+    assertFalse(module.getBase64().isEmpty());
     assertEquals(64, module.getSha256().length());
   }
 

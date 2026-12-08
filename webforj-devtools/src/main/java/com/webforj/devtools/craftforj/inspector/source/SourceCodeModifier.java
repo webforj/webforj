@@ -207,9 +207,7 @@ public class SourceCodeModifier {
             result = ChangeResult.failure(change.getComponentId(), change.getProperty(), error);
           } else {
             UsagePlanner.UsagePlan plan = groupResult.getPlans().get(change);
-            SourceLocation source = plan != null ? plan.getUsageLocation()
-                : change.getSource() != null ? change.getSource()
-                    : new SourceLocation(entry.getKey().toString(), null, null, null, null);
+            SourceLocation source = resolveSource(plan, change, entry.getKey());
             result = ChangeResult.success(change.getComponentId(), change.getProperty(), source);
             result.setReplacedExpression(outcome.getReplacedExpressions().get(change));
           }
@@ -227,6 +225,19 @@ public class SourceCodeModifier {
     }
 
     return results;
+  }
+
+  private static SourceLocation resolveSource(UsagePlanner.UsagePlan plan, ChangeRequest change,
+      Path file) {
+    if (plan != null) {
+      return plan.getUsageLocation();
+    }
+
+    if (change.getSource() != null) {
+      return change.getSource();
+    }
+
+    return new SourceLocation(file.toString(), null, null, null, null);
   }
 
   private List<ChangeWriter> createWriters() {

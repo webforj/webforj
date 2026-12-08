@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -23,8 +24,9 @@ class ChannelCredentialsTest {
   @Test
   @DisplayName("Should name a sink id that is safe to use as a property name")
   void shouldDrawIdentifierSafeSinkId() {
+    final Pattern identifier = Pattern.compile("[A-Za-z0-9]{32}");
     for (int i = 0; i < 50; i++) {
-      assertTrue(ChannelCredentials.create().getSinkId().matches("[A-Za-z0-9]{32}"));
+      assertTrue(identifier.matcher(ChannelCredentials.create().getSinkId()).matches());
     }
   }
 
