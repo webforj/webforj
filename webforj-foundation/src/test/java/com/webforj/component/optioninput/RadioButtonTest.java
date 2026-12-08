@@ -48,8 +48,7 @@ class RadioButtonTest {
       assertEquals(text, radioButton.getText());
       assertTrue(radioButton.isChecked());
 
-      // @see https://github.com/webforj/webforj/issues/643
-      // assertEquals(1, component.getEventListeners(ValueChangeEvent.class).size());
+      assertEquals(1, radioButton.getEventListeners(ValueChangeEvent.class).size());
     }
 
     @Test
