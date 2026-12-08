@@ -60,6 +60,9 @@ import java.util.regex.Pattern;
  * @since 24.12
  */
 public class RoutePattern {
+  private static final Pattern PARAMETER_SUFFIX = Pattern.compile("[?<].*");
+  private static final Pattern PARAMETER_SEGMENT =
+      Pattern.compile(":([a-zA-Z_][\\w]*)([*?])?(?:<(.*?)>)?");
 
   private final String pattern;
   private final Pattern regexPattern;
@@ -239,15 +242,13 @@ public class RoutePattern {
 
     boolean endsWithSlash = getPattern().endsWith("/");
 
-    for (int i = 0; i < parts.length; i++) { // NOSONAR
-      String part = parts[i];
-
+    for (String part : parts) { // NOSONAR
       if (part.isEmpty() || part.startsWith("@")) {
         continue;
       }
 
       if (part.startsWith(":")) {
-        String paramName = part.substring(1).replaceAll("[?<].*", "");
+        String paramName = PARAMETER_SUFFIX.matcher(part.substring(1)).replaceAll("");
         boolean isNamedWildcard = part.endsWith("*");
 
         if (isNamedWildcard) {
@@ -340,8 +341,7 @@ public class RoutePattern {
         continue;
       }
 
-      @SuppressWarnings("squid:S6035")
-      Matcher matcher = Pattern.compile(":([a-zA-Z_][\\w]*)(\\*|\\?)?(?:<(.*?)>)?").matcher(part);
+      Matcher matcher = PARAMETER_SEGMENT.matcher(part);
       if (matcher.matches()) {
         String paramName = matcher.group(1);
         String modifier = matcher.group(2);

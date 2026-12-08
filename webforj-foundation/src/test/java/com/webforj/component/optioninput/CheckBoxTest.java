@@ -43,8 +43,7 @@ class CheckBoxTest {
       assertEquals(text, checkBox.getText());
       assertTrue(checkBox.isChecked());
 
-      // @see https://github.com/webforj/webforj/issues/643
-      // assertEquals(1, component.getEventListeners(ValueChangeEvent.class).size());
+      assertEquals(1, checkBox.getEventListeners(ValueChangeEvent.class).size());
     }
 
     @Test

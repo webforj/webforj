@@ -183,23 +183,16 @@ public final class Request {
     try {
       BBjVector locales = getEnvironment().getBBjAPI().getThinClient().getClientLocales();
       List<Locale> preferredLocales = new ArrayList<>();
-      for (int i = 0; i < locales.size(); i++) {
-        Object item = locales.get(i);
-        if (item == null) {
-          continue;
-        }
-
-        String tag = item.toString().trim();
-        if (tag.isEmpty()) {
-          continue;
-        }
-
-        // BBj returns Java-style locale strings (e.g., "de_DE") but
-        // Locale.forLanguageTag expects BCP 47 format (e.g., "de-DE")
-        tag = tag.replace('_', '-');
-        Locale locale = Locale.forLanguageTag(tag);
-        if (!locale.getLanguage().isEmpty()) {
-          preferredLocales.add(locale);
+      for (Object item : locales) {
+        String tag = item == null ? "" : item.toString().trim();
+        if (!tag.isEmpty()) {
+          // BBj returns Java-style locale strings (e.g., "de_DE") but
+          // Locale.forLanguageTag expects BCP 47 format (e.g., "de-DE")
+          tag = tag.replace('_', '-');
+          Locale locale = Locale.forLanguageTag(tag);
+          if (!locale.getLanguage().isEmpty()) {
+            preferredLocales.add(locale);
+          }
         }
       }
 
