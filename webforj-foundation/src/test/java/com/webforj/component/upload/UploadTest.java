@@ -199,9 +199,9 @@ class UploadTest {
     void shouldExposeImmutableFilterList() {
       component.addFilter("Text", "*.txt");
       List<FileChooserFilter> view = component.getFilters();
+      var extra = new FileChooserFilter("X", "*.x");
 
-      assertThrows(UnsupportedOperationException.class,
-          () -> view.add(new FileChooserFilter("X", "*.x")));
+      assertThrows(UnsupportedOperationException.class, () -> view.add(extra));
     }
 
     @Test
