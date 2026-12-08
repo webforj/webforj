@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BeanIntrospectionTest {
 
@@ -132,9 +134,10 @@ class BeanIntrospectionTest {
   }
 
   @Test
-  void shouldThrowIllegalArgumentForUnknownProperty() {
+  void shouldThrowIllegalArgumentForUnknownProperty() throws IntrospectionException {
+    var introspection = BeanIntrospection.of(FieldOnly.class);
     var ex = assertThrows(IllegalArgumentException.class,
-        () -> BeanIntrospection.of(FieldOnly.class).getPropertyDescriptor("missing"));
+        () -> introspection.getPropertyDescriptor("missing"));
     assertTrue(ex.getMessage().contains("Property 'missing'"));
     assertTrue(ex.getMessage().contains(FieldOnly.class.getName()));
   }
@@ -233,22 +236,11 @@ class BeanIntrospectionTest {
           "city should carry @Size from AddressBean.city");
     }
 
-    @Test
-    void shouldReturnNullForUnknownTopSegment() throws IntrospectionException {
+    @ParameterizedTest(name = "should return null for path {0}")
+    @ValueSource(strings = {"naem", "address.naem", "name.length"})
+    void shouldReturnNullForPathThatDoesNotResolve(String path) throws IntrospectionException {
       BeanIntrospection bi = BeanIntrospection.of(CompanyBean.class);
-      assertNull(bi.getProperty("naem"));
-    }
-
-    @Test
-    void shouldReturnNullForUnknownLeafSegment() throws IntrospectionException {
-      BeanIntrospection bi = BeanIntrospection.of(CompanyBean.class);
-      assertNull(bi.getProperty("address.naem"));
-    }
-
-    @Test
-    void shouldReturnNullForPathThatStopsAtNonBeanType() throws IntrospectionException {
-      BeanIntrospection bi = BeanIntrospection.of(CompanyBean.class);
-      assertNull(bi.getProperty("name.length"));
+      assertNull(bi.getProperty(path));
     }
 
     @Test

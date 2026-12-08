@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.webforj.data.transformation.TransformationException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +34,7 @@ class JulianLocaleDateTransformerTest {
 
   @Test
   void shouldReturnCurrentDateForZeroJulianDate() {
-    LocalDate expectedDate = LocalDate.now();
+    LocalDate expectedDate = LocalDate.now(ZoneId.systemDefault());
     LocalDate result = transformer.transformToModel(0);
     assertEquals(expectedDate, result);
   }

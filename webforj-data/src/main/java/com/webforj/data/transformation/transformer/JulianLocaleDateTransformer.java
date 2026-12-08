@@ -2,6 +2,7 @@ package com.webforj.data.transformation.transformer;
 
 import com.webforj.data.transformation.TransformationException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * Represents a transformer value between the Julian date and java LocalDate.
@@ -22,7 +23,7 @@ public class JulianLocaleDateTransformer implements Transformer<Integer, LocalDa
       }
 
       if (viewValue == 0) {
-        return LocalDate.now();
+        return LocalDate.now(ZoneId.systemDefault());
       }
 
       int n = viewValue - 1721425;
