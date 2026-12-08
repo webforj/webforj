@@ -40,7 +40,7 @@ public final class RestartClasspathAugmenter implements SpringApplicationRunList
    */
   private static final String APPLIED_PROPERTY = "webforj.devtools.restart.classpath-augmented";
   private static final String RESTART_ENABLED_PROPERTY = "spring.devtools.restart.enabled";
-  private static final Pattern WEBFORJ_JAR = Pattern.compile("webforj-[\\w\\d-.]+\\.jar");
+  private static final Pattern WEBFORJ_JAR = Pattern.compile("webforj-[\\w-.]+\\.jar");
 
   /**
    * Matches a {@code com.webforj} groupId, the webforJ group or one of its subgroups, inside a
