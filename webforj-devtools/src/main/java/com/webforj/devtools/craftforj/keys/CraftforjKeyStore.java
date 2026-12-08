@@ -135,7 +135,7 @@ public class CraftforjKeyStore {
       Files.createDirectories(file.getParent());
       Path temp = file.resolveSibling(file.getFileName() + ".tmp");
       writeOwnerOnly(temp, GSON.toJson(entries));
-      moveOverStore(temp);
+      saveStore(temp);
     } catch (IOException e) {
       LOGGER.log(Level.WARNING, "Failed to persist craftforJ key store: {0}", e.getMessage());
     }
@@ -152,7 +152,7 @@ public class CraftforjKeyStore {
     Files.writeString(target, content, StandardCharsets.UTF_8);
   }
 
-  private void moveOverStore(Path temp) throws IOException {
+  private void saveStore(Path temp) throws IOException {
     try {
       Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } catch (AtomicMoveNotSupportedException e) {
