@@ -36,6 +36,7 @@ class SelectableTest {
 
   @Test
   void shouldReturnSelectedItem() {
+    assertNull(component.getSelected());
     component.select("item2");
     assertEquals("item2", component.getSelected());
   }
