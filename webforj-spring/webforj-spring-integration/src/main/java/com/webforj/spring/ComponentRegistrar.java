@@ -304,8 +304,6 @@ public class ComponentRegistrar implements BeanDefinitionRegistryPostProcessor, 
         if (className != null) {
           Class<?> componentClass = Class.forName(className);
 
-          // Skip if already a Spring-managed component and
-          // only register if it has the specific annotation we're looking for
           if (!isSpringManagedComponent(componentClass)
               && componentClass.isAnnotationPresent(annotationClass)) {
             registerWebforjComponent(registry, componentClass, lazy, replace);
