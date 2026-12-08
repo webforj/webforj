@@ -55,7 +55,8 @@ public class BrowserLauncher {
    */
   @EventListener
   public void onApplicationReady(ApplicationReadyEvent event) {
-    if (!environment.getProperty("webforj.devtools.browser.open", Boolean.class, false)) {
+    if (Boolean.FALSE
+        .equals(environment.getProperty("webforj.devtools.browser.open", Boolean.class, false))) {
       return;
     }
 
