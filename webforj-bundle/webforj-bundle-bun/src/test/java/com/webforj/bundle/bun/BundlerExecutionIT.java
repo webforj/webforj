@@ -131,7 +131,7 @@ class BundlerExecutionIT {
           "the watch must serve the initial build");
       watcher = findBunChild().orElse(null);
       assertNotNull(watcher, "the watch must keep a bun child process");
-      assertTrue(log.awaitBundled(2, WATCH_TIMEOUT),
+      assertTrue(log.isBundleCountReached(2, WATCH_TIMEOUT),
           "the watcher must report its baseline build before sources are edited");
 
       Files.writeString(project.frontend.resolve("styles/panel.scss"),
@@ -259,7 +259,7 @@ class BundlerExecutionIT {
       }
     }
 
-    boolean awaitBundled(int count, Duration timeout) throws InterruptedException {
+    boolean isBundleCountReached(int count, Duration timeout) throws InterruptedException {
       return bundled.tryAcquire(count, timeout.toNanos(), TimeUnit.NANOSECONDS);
     }
   }
