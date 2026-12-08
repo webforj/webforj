@@ -101,7 +101,7 @@ async function runBuild() {
 
   const outputs = {};
   for (const out of result.outputs) {
-    const rel = relative(cfg.outdir, out.path).split('\\').join('/');
+    const rel = relative(cfg.outdir, out.path).replaceAll('\\', '/');
     const key = bases.get(outputBase(rel, cfg.hashed));
     outputs[rel] = key ? { entryPoint: key } : {};
   }

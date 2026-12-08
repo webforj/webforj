@@ -157,7 +157,7 @@ class BundleIndexStoreTest {
   }
 
   @Test
-  void shouldSearchOnceWhenTheClasspathHasArchivesOnly() throws IOException {
+  void shouldSearchOnceWhenTheClasspathHasArchivesOnly() {
     CountingClassLoader counting = setContextLoader(
         new CountingClassLoader(Gson.class.getProtectionDomain().getCodeSource().getLocation()));
     try {
