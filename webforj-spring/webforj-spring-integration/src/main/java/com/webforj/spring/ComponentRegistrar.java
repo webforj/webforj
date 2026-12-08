@@ -301,20 +301,15 @@ public class ComponentRegistrar implements BeanDefinitionRegistryPostProcessor, 
       for (BeanDefinition candidate : allCandidates) {
         String className = candidate.getBeanClassName();
 
-        if (className == null) {
-          continue;
-        }
+        if (className != null) {
+          Class<?> componentClass = Class.forName(className);
 
-        Class<?> componentClass = Class.forName(className);
-
-        // Skip if already a Spring-managed component
-        if (isSpringManagedComponent(componentClass)) {
-          continue;
-        }
-
-        // Only register if it has the specific annotation we're looking for
-        if (componentClass.isAnnotationPresent(annotationClass)) {
-          registerWebforjComponent(registry, componentClass, lazy, replace);
+          // Skip if already a Spring-managed component and
+          // only register if it has the specific annotation we're looking for
+          if (!isSpringManagedComponent(componentClass)
+              && componentClass.isAnnotationPresent(annotationClass)) {
+            registerWebforjComponent(registry, componentClass, lazy, replace);
+          }
         }
       }
     } catch (Exception e) {
