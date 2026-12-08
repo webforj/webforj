@@ -337,38 +337,6 @@ public final class BeanIntrospection {
     return map;
   }
 
-  private static Class<?> box(Class<?> type) {
-    if (!type.isPrimitive()) {
-      return type;
-    }
-    if (type == int.class) {
-      return Integer.class;
-    }
-    if (type == long.class) {
-      return Long.class;
-    }
-    if (type == double.class) {
-      return Double.class;
-    }
-    if (type == float.class) {
-      return Float.class;
-    }
-    if (type == boolean.class) {
-      return Boolean.class;
-    }
-    if (type == short.class) {
-      return Short.class;
-    }
-    if (type == byte.class) {
-      return Byte.class;
-    }
-    if (type == char.class) {
-      return Character.class;
-    }
-
-    return type;
-  }
-
   /**
    * One property reflective view.
    *
@@ -438,6 +406,38 @@ public final class BeanIntrospection {
      */
     public void write(Object bean, Object value) {
       writer.accept(bean, value);
+    }
+
+    private static Class<?> box(Class<?> type) {
+      if (!type.isPrimitive()) {
+        return type;
+      }
+      if (type == int.class) {
+        return Integer.class;
+      }
+      if (type == long.class) {
+        return Long.class;
+      }
+      if (type == double.class) {
+        return Double.class;
+      }
+      if (type == float.class) {
+        return Float.class;
+      }
+      if (type == boolean.class) {
+        return Boolean.class;
+      }
+      if (type == short.class) {
+        return Short.class;
+      }
+      if (type == byte.class) {
+        return Byte.class;
+      }
+      if (type == char.class) {
+        return Character.class;
+      }
+
+      return type;
     }
 
     private static UnaryOperator<Object> flatReader(PropertyDescriptor descriptor) {
