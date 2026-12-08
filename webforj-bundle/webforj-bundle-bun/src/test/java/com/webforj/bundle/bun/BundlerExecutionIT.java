@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
@@ -130,7 +131,7 @@ class BundlerExecutionIT {
           "the watch must serve the initial build");
       watcher = findBunChild().orElse(null);
       assertNotNull(watcher, "the watch must keep a bun child process");
-      assertTrue(log.awaitLines("Bundled ", 2, WATCH_TIMEOUT),
+      assertTrue(log.awaitBundled(2, WATCH_TIMEOUT),
           "the watcher must report its baseline build before sources are edited");
 
       Files.writeString(project.frontend.resolve("styles/panel.scss"),
@@ -243,27 +244,23 @@ class BundlerExecutionIT {
 
     private final List<String> lines = new CopyOnWriteArrayList<>();
     private final List<String> warnings = new CopyOnWriteArrayList<>();
+    private final Semaphore bundled = new Semaphore(0);
 
     @Override
     public void log(System.Logger.Level level, String message) {
       System.out.println("[bundler " + level + "] " + message);
       lines.add(message);
+      if (message.contains("Bundled ")) {
+        bundled.release();
+      }
+
       if (level.getSeverity() >= System.Logger.Level.WARNING.getSeverity()) {
         warnings.add(message);
       }
     }
 
-    boolean awaitLines(String fragment, int count, Duration timeout) throws InterruptedException {
-      long deadline = System.nanoTime() + timeout.toNanos();
-      while (System.nanoTime() < deadline) {
-        if (lines.stream().filter(line -> line.contains(fragment)).count() >= count) {
-          return true;
-        }
-
-        Thread.sleep(50);
-      }
-
-      return false;
+    boolean awaitBundled(int count, Duration timeout) throws InterruptedException {
+      return bundled.tryAcquire(count, timeout.toNanos(), TimeUnit.NANOSECONDS);
     }
   }
 }
