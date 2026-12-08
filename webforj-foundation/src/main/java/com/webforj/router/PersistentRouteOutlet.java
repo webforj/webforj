@@ -145,18 +145,14 @@ public class PersistentRouteOutlet implements RouteOutlet {
      * @return The components manager.
      */
     public HasComponents getComponentsManager(Component container) {
-      if (container instanceof HasComponents hasComponents) {
-        return hasComponents;
-      } else if (container instanceof Composite<?> composite) {
-        Component boundComponent = ComponentUtil.getBoundComponent(composite);
-        if (boundComponent instanceof HasComponents hasBoundComponents) {
-          return hasBoundComponents;
-        } else {
-          return getComponentsManager(boundComponent);
+      return switch (container) {
+        case HasComponents hasComponents -> hasComponents;
+        case Composite<?> composite -> {
+          Component boundComponent = ComponentUtil.getBoundComponent(composite);
+          yield boundComponent instanceof HasComponents hasBoundComponents ? hasBoundComponents : getComponentsManager(boundComponent);
         }
-      } else {
-        throw new IllegalStateException("Container does not support adding components.");
-      }
+        default -> throw new IllegalStateException("Container does not support adding components.");
+      };
     }
   }
 }
