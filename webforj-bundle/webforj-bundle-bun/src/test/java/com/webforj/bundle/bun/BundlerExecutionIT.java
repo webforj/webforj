@@ -207,7 +207,7 @@ class BundlerExecutionIT {
 
   private record Project(Path root, Path frontend, Path sources, Path classes) {
 
-    static Project create(Path dir) throws IOException, URISyntaxException {
+    static Project create(Path dir) throws IOException {
       Path frontend = dir.resolve("frontend");
       Path sources = dir.resolve("sources");
       copyTree(fixtureRoot.resolve("frontend"), frontend);
