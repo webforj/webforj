@@ -132,9 +132,10 @@ class BeanIntrospectionTest {
   }
 
   @Test
-  void shouldThrowIllegalArgumentForUnknownProperty() {
+  void shouldThrowIllegalArgumentForUnknownProperty() throws IntrospectionException {
+    var introspection = BeanIntrospection.of(FieldOnly.class);
     var ex = assertThrows(IllegalArgumentException.class,
-        () -> BeanIntrospection.of(FieldOnly.class).getPropertyDescriptor("missing"));
+        () -> introspection.getPropertyDescriptor("missing"));
     assertTrue(ex.getMessage().contains("Property 'missing'"));
     assertTrue(ex.getMessage().contains(FieldOnly.class.getName()));
   }
