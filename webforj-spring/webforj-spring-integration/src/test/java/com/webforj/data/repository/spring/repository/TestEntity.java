@@ -47,7 +47,7 @@ public class TestEntity implements HasEntityKey {
 
   @Override
   public Object getEntityKey() {
-    return id;
+    return getId();
   }
 
   public Long getId() {

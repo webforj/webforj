@@ -38,7 +38,7 @@ public class SpringRouteSecurityConfiguration implements RouteSecurityConfigurat
   @Override
   public Optional<Location> getAuthenticationLocation() {
     String path = properties.getAuthenticationPath();
-    return path != null ? Optional.of(new Location(path)) : Optional.of(new Location("/login"));
+    return Optional.of(path != null ? path : "/login").map(Location::new);
   }
 
   /**

@@ -1,6 +1,7 @@
 package com.webforj.spring.devtools;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,7 +40,7 @@ class RestartClasspathAugmenterTest {
   void shouldSkipAugmentationWhenSpringDevtoolsIsAbsent() {
     new RestartClasspathAugmenter(() -> false).starting(null);
 
-    assertTrue(System.getProperty(APPLIED_PROPERTY) != null);
+    assertNotNull(System.getProperty(APPLIED_PROPERTY));
     assertThrows(IllegalStateException.class, Restarter::getInstance);
   }
 

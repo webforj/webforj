@@ -55,15 +55,7 @@ public class SpringConceiver extends DefaultConceiver {
       } else if (beanNames.length > 1) {
         logger.log(Logger.Level.DEBUG,
             "Multiple beans of type {0} found, creating new instance with DI", classOfT.getName());
-        try {
-          return context.getAutowireCapableBeanFactory().createBean(classOfT);
-        } catch (BeanInstantiationException e) {
-          throw new ConceiverException(String.format(
-              "Unable to create instance of %s. Multiple beans of this type (%d) exist in the "
-                  + "Spring context. Consider using @Primary annotation or qualifying the bean to "
-                  + "resolve autowiring conflicts.",
-              classOfT.getName(), beanNames.length), e);
-        }
+        return createWithAmbiguousBeans(context, classOfT, beanNames.length);
       } else {
         logger.log(Logger.Level.DEBUG, "No bean of type {0} found, creating new instance with DI",
             classOfT.getName());
@@ -74,6 +66,19 @@ public class SpringConceiver extends DefaultConceiver {
     } catch (Exception e) {
       throw new ConceiverException("SpringConceiver failed to instantiate " + classOfT.getName()
           + ". Check Spring configuration and dependencies.", e);
+    }
+  }
+
+  private <T> T createWithAmbiguousBeans(ApplicationContext context, Class<T> classOfT,
+      int beanCount) {
+    try {
+      return context.getAutowireCapableBeanFactory().createBean(classOfT);
+    } catch (BeanInstantiationException e) {
+      throw new ConceiverException(String
+          .format("Unable to create instance of %s. Multiple beans of this type (%d) exist in the "
+              + "Spring context. Consider using @Primary annotation or qualifying the bean to "
+              + "resolve autowiring conflicts.", classOfT.getName(), beanCount),
+          e);
     }
   }
 
