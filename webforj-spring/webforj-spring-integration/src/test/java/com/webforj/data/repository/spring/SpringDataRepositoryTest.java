@@ -256,8 +256,10 @@ class SpringDataRepositoryTest {
     @Test
     @DisplayName("count() - should fail without CrudRepository")
     void shouldFailCount() {
-      assertThrows(UnsupportedOperationException.class,
-          () -> repository.size(new RepositoryCriteria<>(null)));
+      RepositoryCriteria<TestEntity, Specification<TestEntity>> query =
+          new RepositoryCriteria<>(null);
+
+      assertThrows(UnsupportedOperationException.class, () -> repository.size(query));
     }
   }
 
