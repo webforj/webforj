@@ -216,10 +216,7 @@ public final class TextArea extends DwcField<TextArea, String> implements HasTyp
    * @return the component itself.
    */
   public TextArea addParagraphs(int index, List<String> paragraphs) {
-    List<String> reversed = new ArrayList<>(paragraphs);
-    Collections.reverse(reversed);
-
-    for (String paragraph : reversed) {
+    for (String paragraph : paragraphs.reversed()) {
       addParagraph(index, paragraph);
     }
 
