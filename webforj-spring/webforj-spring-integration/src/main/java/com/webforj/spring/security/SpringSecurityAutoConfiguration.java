@@ -10,6 +10,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -33,15 +34,17 @@ public class SpringSecurityAutoConfiguration {
   private static Logger logger = System.getLogger(SpringSecurityAutoConfiguration.class.getName());
 
   @Bean
-  SpringRouteSecurityConfiguration springSecurityConfiguration() {
+  SpringRouteSecurityConfiguration springSecurityConfiguration(
+      SpringSecurityConfigurationProperties properties) {
     logger.log(Logger.Level.DEBUG, "Registering SpringRouteSecurityConfiguration");
-    return new SpringRouteSecurityConfiguration();
+    return new SpringRouteSecurityConfiguration(properties);
   }
 
   @Bean
-  SpringRouteSecurityManager springSecurityManager() {
+  SpringRouteSecurityManager springSecurityManager(SpringRouteSecurityConfiguration configuration,
+      ApplicationContext applicationContext) {
     logger.log(Logger.Level.DEBUG, "Registering SpringRouteSecurityManager");
-    return new SpringRouteSecurityManager();
+    return new SpringRouteSecurityManager(configuration, applicationContext);
   }
 
   @Bean

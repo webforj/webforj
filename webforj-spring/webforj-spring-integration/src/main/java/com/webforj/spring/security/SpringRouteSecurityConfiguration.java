@@ -3,7 +3,6 @@ package com.webforj.spring.security;
 import com.webforj.router.history.Location;
 import com.webforj.router.security.RouteSecurityConfiguration;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Spring Security configuration implementation of {@link RouteSecurityConfiguration}.
@@ -13,8 +12,16 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 public class SpringRouteSecurityConfiguration implements RouteSecurityConfiguration {
 
-  @Autowired
-  private SpringSecurityConfigurationProperties properties;
+  private final SpringSecurityConfigurationProperties properties;
+
+  /**
+   * Creates the configuration that reads the given security properties.
+   *
+   * @param properties the webforJ security properties of the application
+   */
+  public SpringRouteSecurityConfiguration(SpringSecurityConfigurationProperties properties) {
+    this.properties = properties;
+  }
 
   /**
    * {@inheritDoc}
