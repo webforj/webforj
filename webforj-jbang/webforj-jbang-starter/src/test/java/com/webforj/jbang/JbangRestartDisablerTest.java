@@ -20,7 +20,7 @@ class JbangRestartDisablerTest {
 
   @Test
   void shouldDisableRestartOnConstruction() {
-    new JbangRestartDisabler(null, new String[0]);
+    new JbangRestartDisabler();
 
     assertEquals("false", System.getProperty(JbangRestartDisabler.RESTART_ENABLED_PROPERTY));
   }
@@ -29,7 +29,7 @@ class JbangRestartDisablerTest {
   void shouldOverrideEnabledRestart() {
     System.setProperty(JbangRestartDisabler.RESTART_ENABLED_PROPERTY, "true");
 
-    new JbangRestartDisabler(null, new String[0]);
+    new JbangRestartDisabler();
 
     assertEquals("false", System.getProperty(JbangRestartDisabler.RESTART_ENABLED_PROPERTY));
   }
