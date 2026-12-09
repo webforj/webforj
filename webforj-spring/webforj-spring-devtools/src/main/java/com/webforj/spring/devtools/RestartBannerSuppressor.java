@@ -28,9 +28,8 @@ public final class RestartBannerSuppressor implements SpringApplicationRunListen
    * Creates the run listener. This constructor is used by Spring Boot.
    *
    * @param application the application being started
-   * @param args the application arguments
    */
-  public RestartBannerSuppressor(SpringApplication application, String[] args) {
+  public RestartBannerSuppressor(SpringApplication application) {
     this.application = application;
   }
 

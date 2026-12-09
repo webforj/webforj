@@ -27,7 +27,7 @@ class RestartBannerSuppressorTest {
   void setUp() {
     mocks = MockitoAnnotations.openMocks(this);
     System.clearProperty(SHOWN_PROPERTY);
-    suppressor = new RestartBannerSuppressor(application, new String[0]);
+    suppressor = new RestartBannerSuppressor(application);
   }
 
   @AfterEach
