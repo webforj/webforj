@@ -370,6 +370,31 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
   }
 
   /**
+   * Sets whether closing the dialog by clicking outside or pressing the esc key is enabled.
+   *
+   * @param closable the closeable
+   * @return the component itself
+   * @see #setCancelOnOutsideClick(boolean)
+   * @see #setCancelOnEscKey(boolean)
+   */
+  public Dialog setClosable(boolean closable) {
+    setCancelOnOutsideClick(closable);
+    setCancelOnEscKey(closable);
+    return this;
+  }
+
+  /**
+   * Gets whether closing the dialog by clicking outside or pressing the esc key is enabled.
+   *
+   * @return {@code true} if the dialog is closeable, {@code false} otherwise
+   * @see #isCancelOnOutsideClick()
+   * @see #isCancelOnEscKey()
+   */
+  public boolean isClosable() {
+    return isCancelOnOutsideClick() && isCancelOnEscKey();
+  }
+
+  /**
    * Sets the dialog to be fullscreen.
    *
    * <p>
