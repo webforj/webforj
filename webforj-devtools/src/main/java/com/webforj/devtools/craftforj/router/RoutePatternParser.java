@@ -39,12 +39,11 @@ public final class RoutePatternParser {
     String[] parts = pattern.split("/");
 
     for (String part : parts) {
-      if (part.isEmpty() || part.startsWith("@")) {
-        continue;
-      }
-
-      if (part.equals("*")) {
+      boolean isWildCard = part.equals("*");
+      if (isWildCard) {
         params.add(RouteParam.wildcard("*"));
+      }
+      if (part.isEmpty() || part.startsWith("@") || isWildCard) {
         continue;
       }
 
