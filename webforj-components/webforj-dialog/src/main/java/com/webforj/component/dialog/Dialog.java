@@ -350,6 +350,7 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
    * @see #setCancelOnOutsideClick(boolean)
    * @see #setCancelOnEscKey(boolean)
    */
+  @Deprecated(since = "26.10", forRemoval = true)
   public Dialog setCloseable(boolean closeable) {
     setCancelOnOutsideClick(closeable);
     setCancelOnEscKey(closeable);
@@ -363,6 +364,7 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
    * @see #isCancelOnOutsideClick()
    * @see #isCancelOnEscKey()
    */
+  @Deprecated(since = "26.10", forRemoval = true)
   public boolean isCloseable() {
     return isCancelOnOutsideClick() && isCancelOnEscKey();
   }
