@@ -265,15 +265,10 @@ public class ComponentMapBuilder {
     String creationFile = SourceFileResolver
         .resolve(getOuterClassName(chain.get(start).className()), SourceFileResolver.JAVA_ONLY);
 
-    for (int i = start + 1; i < chain.size(); i++) {
-      SourcePoint point = chain.get(i);
+    for (var point : chain) {
       String file = SourceFileResolver.resolve(getOuterClassName(point.className()),
           SourceFileResolver.JAVA_ONLY);
-      if (file == null) {
-        continue;
-      }
-
-      if (isSameFile(file, creationFile)) {
+      if (file == null || isSameFile(file, creationFile)) {
         continue;
       }
 
