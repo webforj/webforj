@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +24,7 @@ import com.webforj.devtools.craftforj.inspector.contribution.FeatureHandlerRegis
 import com.webforj.devtools.craftforj.inspector.model.FeatureProperty;
 import com.webforj.devtools.craftforj.inspector.source.model.ChangeRequest;
 import com.webforj.devtools.craftforj.inspector.source.model.ChangeResult;
+import com.webforj.devtools.craftforj.source.TargetResolver;
 import com.webforj.devtools.craftforj.source.model.FilePatch;
 import com.webforj.devtools.craftforj.source.model.SourceLocation;
 import com.webforj.devtools.craftforj.source.parser.SourceParserService;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 @DisplayName("SourceCodeModifier")
@@ -543,6 +546,32 @@ class SourceCodeModifierTest {
       String modified = Files.readString(file);
       assertTrue(modified.contains("Class comment"));
       assertTrue(modified.contains("Field comment"));
+    }
+
+    @Test
+    @DisplayName("refuses a change whose resolved source names no file")
+    void shouldRefuseWhenResolvedSourceHasNoFile() throws IOException {
+      String source = """
+          package com.example;
+          import com.webforj.component.button.Button;
+          public class NoFileView {
+              private Button btn = new Button();
+          }
+          """;
+      Path file = createTestFile("NoFileView.java", source);
+      ChangeRequest change = createChangeWithVarName("btn", "HasText", "Text", "Hello",
+          file.toString(), 4, "btn", "Button");
+
+      try (MockedConstruction<TargetResolver> resolvers = mockConstruction(TargetResolver.class,
+          (resolver, context) -> when(resolver.resolve(any(), any()))
+              .thenReturn(new SourceLocation(null, 4, null, "btn", "Button")))) {
+        List<ChangeResult> results =
+            new SourceCodeModifier(registry, new SourceParserService()).apply(List.of(change));
+
+        assertEquals("The source file for this component was not found", results.get(0).getError());
+      }
+
+      assertEquals(source, Files.readString(file));
     }
 
     private Path createTestFile(String name, String content) throws IOException {

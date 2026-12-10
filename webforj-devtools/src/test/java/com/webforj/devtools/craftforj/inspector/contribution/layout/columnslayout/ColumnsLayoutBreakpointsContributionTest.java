@@ -109,6 +109,15 @@ class ColumnsLayoutBreakpointsContributionTest {
   }
 
   @Test
+  void shouldFallBackNameToMinWidthWhenOnlyUnicodeWhitespace() {
+    ColumnsLayout layout = mock(ColumnsLayout.class);
+    List<Map<String, Object>> value = List.of(entry("\u2003", "20em", 1));
+
+    assertTrue(contribution.set(layout, value));
+    verify(layout).setBreakpoints(List.of(new Breakpoint("20em", "20em", 1)));
+  }
+
+  @Test
   void shouldSkipRowsMissingMinWidthOrColumns() {
     ColumnsLayout layout = mock(ColumnsLayout.class);
     Map<String, Object> missingMinWidth = new HashMap<>();
@@ -132,7 +141,7 @@ class ColumnsLayoutBreakpointsContributionTest {
 
   @Test
   void shouldSkipRowWithNonNumericColumns() {
-    ColumnsLayout layout = mock(ColumnsLayout.class);
+    final ColumnsLayout layout = mock(ColumnsLayout.class);
     Map<String, Object> nonNumericColumns = new HashMap<>();
     nonNumericColumns.put(ColumnsLayoutBreakpointsContribution.KEY_NAME, "small");
     nonNumericColumns.put(ColumnsLayoutBreakpointsContribution.KEY_MIN_WIDTH, "20em");
