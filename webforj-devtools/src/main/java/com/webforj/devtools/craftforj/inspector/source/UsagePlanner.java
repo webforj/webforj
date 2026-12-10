@@ -100,8 +100,8 @@ class UsagePlanner {
     List<SourcePoint> chain = ComponentSourceRegistry.getSourceChain(component);
     for (var sourcePoint : chain) {
       String file = targetResolver.resolveSourcePointFile(sourcePoint);
-      if (file != null && !Path.of(file).normalize().equals(Path.of(creationFile).normalize())) {
-        usagePoint = sourcePoint;
+      if (file == null || !Path.of(file).normalize().equals(Path.of(creationFile).normalize())) {
+        usagePoint = file == null ? null : sourcePoint;
         usageFile = file;
         break;
       }
