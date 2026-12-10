@@ -23,7 +23,6 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -539,6 +538,33 @@ class ListBoxTest {
       context.write(account);
 
       assertEquals(List.of("admin"), account.getGroups());
+    }
+  }
+
+  @Nested
+  @DisplayName("Item text API")
+  class ItemTextApi {
+
+    @Test
+    @DisplayName("should update the client when the text of an item changes")
+    void shouldUpdateTheClientWhenTheTextOfAnItemChanges() throws BBjException {
+      component.add("key-1", "value-1");
+      component.add("key-2", "value-2");
+
+      component.getByKey("key-2").setText("value-2-modified");
+
+      verify(control, times(1)).setTextAt(1, "value-2-modified");
+    }
+
+    @Test
+    @DisplayName("should throw WebforjRuntimeException when BBjException is thrown")
+    void shouldThrowWebforjRuntimeExceptionWhenBBjExceptionIsThrown() throws BBjException {
+      component.add("key", "value");
+      doThrow(BBjException.class).when(control).setTextAt(0, "modified");
+
+      ListItem item = component.getByKey("key");
+
+      assertThrows(WebforjRuntimeException.class, () -> item.setText("modified"));
     }
   }
 
