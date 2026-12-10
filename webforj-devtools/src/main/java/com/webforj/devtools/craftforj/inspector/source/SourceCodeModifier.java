@@ -263,53 +263,13 @@ public class SourceCodeModifier {
     Map<ChangeRequest, UsagePlanner.UsagePlan> plans = new LinkedHashMap<>();
     Map<ChangeRequest, String> resolvedTargets = new LinkedHashMap<>();
     Map<ChangeRequest, SourceLocation> definitions = new LinkedHashMap<>();
+    GroupResult groupResult = new GroupResult(grouped, failures, plans, resolvedTargets);
 
     for (ChangeRequest change : changes) {
       try {
-        if (change.isUsageTargeted() && !ChangeWriter.isParentScoped(registry, change)) {
-          UsagePlanner.UsagePlan plan = usagePlanner.plan(change);
-          if (plan != null) {
-            plans.put(change, plan);
-            resolvedTargets.put(change, ChangeRequest.TARGET_USAGE);
-            grouped.computeIfAbsent(Path.of(plan.getUsageLocation().getFile()).normalize(),
-                k -> new ArrayList<>()).add(change);
-            continue;
-          }
-
-          // Apply must never silently land in the shared definition the client did not confirm.
-          // Preview falls through so the client learns the resolved target before writing.
-          if (!dryRun) {
-            failures.put(change,
-                "The property cannot be changed at the usage site. Preview again to refresh the "
-                    + "target.");
-            continue;
-          }
-          resolvedTargets.put(change, ChangeRequest.TARGET_DEFINITION);
-        }
-
-        SourceLocation sourceLocation;
-        if (ChangeWriter.isParentScoped(registry, change)) {
-          // Parent-scoped changes are written into the parent layout's source file
-          sourceLocation =
-              targetResolver.resolveParent(change.getParentId(), change.getParentSource());
-          if (sourceLocation == null || sourceLocation.getFile() == null) {
-            failures.put(change, "The source file for the parent layout was not found");
-            continue;
-          }
-        } else {
-          Component component = ComponentLocator.findById(change.getComponentId()).orElse(null);
-          sourceLocation = targetResolver.resolve(component, change.getSource());
-        }
-
-        if (sourceLocation == null || sourceLocation.getFile() == null) {
-          failures.put(change, "The source file for this component was not found");
-          continue;
-        }
-
-        Path path = Path.of(sourceLocation.getFile()).normalize();
-        grouped.computeIfAbsent(path, k -> new ArrayList<>()).add(change);
-        if (!ChangeWriter.isParentScoped(registry, change)) {
-          definitions.put(change, sourceLocation);
+        String failure = addChangeToFileGroup(change, dryRun, groupResult, definitions);
+        if (failure != null) {
+          failures.put(change, failure);
         }
       } catch (Exception e) {
         LOGGER.log(System.Logger.Level.DEBUG, "Failed to group change by file", e);
@@ -330,7 +290,57 @@ public class SourceCodeModifier {
     }
     grouped.values().removeIf(List::isEmpty);
 
-    return new GroupResult(grouped, failures, plans, resolvedTargets);
+    return groupResult;
+  }
+
+  private String addChangeToFileGroup(ChangeRequest change, boolean dryRun, GroupResult groupResult,
+      Map<ChangeRequest, SourceLocation> definitions) {
+    if (change.isUsageTargeted() && !ChangeWriter.isParentScoped(registry, change)) {
+      UsagePlanner.UsagePlan plan = usagePlanner.plan(change);
+      if (plan != null) {
+        groupResult.getPlans().put(change, plan);
+        groupResult.getResolvedTargets().put(change, ChangeRequest.TARGET_USAGE);
+        groupResult.getGrouped()
+            .computeIfAbsent(Path.of(plan.getUsageLocation().getFile()).normalize(),
+                k -> new ArrayList<>())
+            .add(change);
+
+        return null;
+      }
+
+      // Apply must never silently land in the shared definition the client did not confirm.
+      // Preview falls through so the client learns the resolved target before writing.
+      if (!dryRun) {
+        return "The property cannot be changed at the usage site. Preview again to refresh the "
+            + "target.";
+      }
+
+      groupResult.getResolvedTargets().put(change, ChangeRequest.TARGET_DEFINITION);
+    }
+
+    SourceLocation sourceLocation;
+    if (ChangeWriter.isParentScoped(registry, change)) {
+      // Parent-scoped changes are written into the parent layout's source file
+      sourceLocation = targetResolver.resolveParent(change.getParentId(), change.getParentSource());
+      if (sourceLocation == null || sourceLocation.getFile() == null) {
+        return "The source file for the parent layout was not found";
+      }
+    } else {
+      Component component = ComponentLocator.findById(change.getComponentId()).orElse(null);
+      sourceLocation = targetResolver.resolve(component, change.getSource());
+    }
+
+    if (sourceLocation == null || sourceLocation.getFile() == null) {
+      return "The source file for this component was not found";
+    }
+
+    Path path = Path.of(sourceLocation.getFile()).normalize();
+    groupResult.getGrouped().computeIfAbsent(path, k -> new ArrayList<>()).add(change);
+    if (!ChangeWriter.isParentScoped(registry, change)) {
+      definitions.put(change, sourceLocation);
+    }
+
+    return null;
   }
 
   private Map<ChangeRequest, String> findSharedSourceConflicts(List<ChangeRequest> changes,
