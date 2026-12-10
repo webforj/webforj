@@ -90,7 +90,6 @@ public final class Frame extends Window {
       BBjWindow wnd = Environment.getCurrent().getSysGui().addWindow(ctx, "", flags);
       wnd.setUserData(this);
       setTitle(title);
-      setName(title);
       init(wnd);
     } catch (NumberFormatException | BBjException e) {
       throw new WebforjAppInitializeException("Failed to create Frame", e);
