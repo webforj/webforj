@@ -474,10 +474,12 @@ class UsageSiteRewriterTest {
           }
           """);
 
-      assertThrows(SourceModificationException.class, () -> UsageSiteRewriter.rewrite(usage, 5,
-          List.of(new UsageSiteRewriter.Trace("Card", 0, 2, false)), true, false, null));
-      assertThrows(SourceModificationException.class, () -> UsageSiteRewriter.rewrite(usage, 5,
-          List.of(new UsageSiteRewriter.Trace("Card", 1, 2, false)), "x", "y", null));
+      var trace1 = List.of(new UsageSiteRewriter.Trace("Card", 0, 2, false));
+      assertThrows(SourceModificationException.class,
+          () -> UsageSiteRewriter.rewrite(usage, 5, trace1, true, false, null));
+      var trace2 = List.of(new UsageSiteRewriter.Trace("Card", 1, 2, false));
+      assertThrows(SourceModificationException.class,
+          () -> UsageSiteRewriter.rewrite(usage, 5, trace2, "x", "y", null));
     }
 
     @Test
@@ -485,8 +487,9 @@ class UsageSiteRewriterTest {
     void shouldThrowOnEmptyTraces() {
       CompilationUnit usage = parse(DASHBOARD_SOURCE);
 
+      List<UsageSiteRewriter.Trace> list = List.of();
       assertThrows(SourceModificationException.class,
-          () -> UsageSiteRewriter.rewrite(usage, 5, List.of(), "a", "b", null));
+          () -> UsageSiteRewriter.rewrite(usage, 5, list, "a", "b", null));
     }
 
     @Test

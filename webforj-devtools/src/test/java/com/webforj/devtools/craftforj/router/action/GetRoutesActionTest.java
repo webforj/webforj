@@ -72,6 +72,7 @@ class GetRoutesActionTest {
 
     GetRoutesAction action = new GetRoutesAction(collector);
 
-    assertThrows(IllegalStateException.class, () -> action.handle(new JsonObject()));
+    var json = new JsonObject();
+    assertThrows(IllegalStateException.class, () -> action.handle(json));
   }
 }

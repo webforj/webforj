@@ -35,44 +35,50 @@ class EnumSourceGeneratorTest {
 
   @Test
   void shouldThrowForEmptyValue() {
+    var context = ctx("setTheme", "");
     assertThrows(SourceModificationException.class, () -> {
-      generator.generate(ctx("setTheme", ""));
+      generator.generate(context);
     });
   }
 
   @Test
   void shouldThrowForNullValue() {
+    var context = ctx("setTheme", null);
     assertThrows(SourceModificationException.class, () -> {
-      generator.generate(ctx("setTheme", null));
+      generator.generate(context);
     });
   }
 
   @Test
   void shouldThrowForInvalidEnumFormat() {
+    var context = ctx("setTheme", "PRIMARY");
     assertThrows(SourceModificationException.class, () -> {
-      generator.generate(ctx("setTheme", "PRIMARY"));
+      generator.generate(context);
     });
   }
 
   @Test
   void shouldThrowForNonExistentEnumClass() {
+    var context = ctx("setTheme", "com.nonexistent.Theme.PRIMARY");
     assertThrows(SourceModificationException.class, () -> {
-      generator.generate(ctx("setTheme", "com.nonexistent.Theme.PRIMARY"));
+      generator.generate(context);
     });
   }
 
   @Test
   void shouldThrowForNonEnumClass() {
+    var context = ctx("setTheme", "java.lang.String.PRIMARY");
     assertThrows(SourceModificationException.class, () -> {
-      generator.generate(ctx("setTheme", "java.lang.String.PRIMARY"));
+      generator.generate(context);
     });
   }
 
   @Test
   void shouldThrowForInvalidEnumConstant() {
     String fqn = TestTheme.class.getName() + ".NONEXISTENT";
+    var context = ctx("setTheme", fqn);
     assertThrows(SourceModificationException.class, () -> {
-      generator.generate(ctx("setTheme", fqn));
+      generator.generate(context);
     });
   }
 

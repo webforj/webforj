@@ -68,8 +68,9 @@ class GetSourceActionTest {
   void shouldThrowWhenFileMissing() {
     GetSourceAction action = new GetSourceAction(path -> null);
 
+    var json = new JsonObject();
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(new JsonObject()));
+        assertThrows(CraftforjActionException.class, () -> action.handle(json));
     assertTrue(ex.getMessage().contains("Missing file"));
   }
 

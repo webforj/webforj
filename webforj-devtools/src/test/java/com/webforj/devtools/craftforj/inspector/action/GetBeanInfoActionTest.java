@@ -34,8 +34,9 @@ class GetBeanInfoActionTest {
   @Test
   @DisplayName("Should throw when className is missing")
   void shouldThrowWhenClassNameMissing() {
+    var json = new JsonObject();
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(new JsonObject()));
+        assertThrows(CraftforjActionException.class, () -> action.handle(json));
     assertTrue(ex.getMessage().contains("Missing className"));
   }
 

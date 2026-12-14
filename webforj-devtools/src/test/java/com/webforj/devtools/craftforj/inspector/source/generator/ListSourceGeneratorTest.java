@@ -76,8 +76,8 @@ class ListSourceGeneratorTest {
 
   @Test
   void shouldThrowForNonListValue() {
-    assertThrows(SourceModificationException.class,
-        () -> generator.generate(ctx("addClassName", "not a list")));
+    var context = ctx("addClassName", "not a list");
+    assertThrows(SourceModificationException.class, () -> generator.generate(context));
   }
 
   @Test

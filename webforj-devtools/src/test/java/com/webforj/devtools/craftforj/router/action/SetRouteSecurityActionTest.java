@@ -106,8 +106,9 @@ class SetRouteSecurityActionTest {
   void shouldThrowWhenNoRouter() {
     routerMock.when(Router::getCurrent).thenReturn(null);
 
+    var params = createParams("NONE");
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(createParams("NONE")));
+        assertThrows(CraftforjActionException.class, () -> action.handle(params));
     assertTrue(ex.getMessage().contains("No router available"));
   }
 
@@ -149,8 +150,9 @@ class SetRouteSecurityActionTest {
   @Test
   @DisplayName("Should throw when access is unknown")
   void shouldThrowWhenAccessUnknown() {
+    var params = createParams("INVALID");
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(createParams("INVALID")));
+        assertThrows(CraftforjActionException.class, () -> action.handle(params));
     assertTrue(ex.getMessage().contains("Unknown access"));
   }
 
@@ -169,9 +171,9 @@ class SetRouteSecurityActionTest {
   @DisplayName("Should throw when no Java source file is found")
   void shouldThrowWhenSourceMissing() {
     resolverMock.when(() -> SourceFileResolver.resolve(anyString(), any())).thenReturn(null);
-
+    var params = createParams("NONE");
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(createParams("NONE")));
+        assertThrows(CraftforjActionException.class, () -> action.handle(params));
     assertTrue(ex.getMessage().contains("source file not found"));
   }
 

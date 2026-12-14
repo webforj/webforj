@@ -103,7 +103,8 @@ class KeysActionsTest {
   @Test
   @DisplayName("Should reject a get request without a client public key")
   void shouldRejectGetWithoutPublicKey() {
-    assertThrows(CraftforjActionException.class, () -> getAction.handle(new JsonObject()));
+    var json = new JsonObject();
+    assertThrows(CraftforjActionException.class, () -> getAction.handle(json));
   }
 
   @Test

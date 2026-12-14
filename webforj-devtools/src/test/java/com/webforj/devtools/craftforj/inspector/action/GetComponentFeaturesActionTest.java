@@ -26,9 +26,10 @@ class GetComponentFeaturesActionTest {
     @DisplayName("Should throw exception when id is missing")
     void shouldThrowWhenIdMissing() {
       GetComponentFeaturesAction action = new GetComponentFeaturesAction();
+      var json = new JsonObject();
 
       CraftforjActionException ex =
-          assertThrows(CraftforjActionException.class, () -> action.handle(new JsonObject()));
+          assertThrows(CraftforjActionException.class, () -> action.handle(json));
       assertEquals("id is required", ex.getMessage());
     }
 

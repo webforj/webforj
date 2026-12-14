@@ -82,8 +82,9 @@ class GetModuleActionTest {
   void shouldThrowWhenResourceMissing() {
     GetModuleAction action = new GetModuleAction(STORE);
 
+    var request = request("missing");
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(request("missing")));
+        assertThrows(CraftforjActionException.class, () -> action.handle(request));
     assertTrue(ex.getMessage().contains("not found"));
   }
 
@@ -92,8 +93,9 @@ class GetModuleActionTest {
   void shouldThrowWhenModuleUnknown() {
     GetModuleAction action = new GetModuleAction(STORE);
 
+    var request = request("nonsense");
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(request("nonsense")));
+        assertThrows(CraftforjActionException.class, () -> action.handle(request));
     assertTrue(ex.getMessage().contains("Unknown craftforJ module"));
   }
 
@@ -102,8 +104,9 @@ class GetModuleActionTest {
   void shouldThrowWhenNameMissing() {
     GetModuleAction action = new GetModuleAction(STORE);
 
+    var json = new JsonObject();
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(new JsonObject()));
+        assertThrows(CraftforjActionException.class, () -> action.handle(json));
     assertTrue(ex.getMessage().contains("no name"));
   }
 
