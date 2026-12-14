@@ -16,10 +16,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SetterAliasCaseTest {
@@ -193,6 +196,40 @@ class SetterAliasCaseTest {
           }
           """;
 
+  private static final String CLOSABLE_OWNER = "com.example.views.ClosableDialogView";
+
+  private static final String CLOSABLE_SOURCE = """
+      package com.example.views;
+
+      import com.webforj.component.Composite;
+      import com.webforj.component.dialog.Dialog;
+      import com.webforj.component.layout.flexlayout.FlexLayout;
+
+      public class ClosableDialogView extends Composite<FlexLayout> {
+        public ClosableDialogView() {
+          Dialog dialog = new Dialog();
+          dialog.setClosable(true);
+          getBoundComponent().add(dialog);
+        }
+      }
+      """;
+
+  private static final String CLOSABLE_EXPECTED = """
+      package com.example.views;
+
+      import com.webforj.component.Composite;
+      import com.webforj.component.dialog.Dialog;
+      import com.webforj.component.layout.flexlayout.FlexLayout;
+
+      public class ClosableDialogView extends Composite<FlexLayout> {
+        public ClosableDialogView() {
+          Dialog dialog = new Dialog();
+          dialog.%s;
+          getBoundComponent().add(dialog);
+        }
+      }
+      """;
+
   @TempDir
   Path temporaryDirectory;
 
@@ -266,6 +303,32 @@ class SetterAliasCaseTest {
       assertEquals(error, modifier.apply(edits).get(0).getError());
       assertEquals(SOURCE, Files.readString(file));
     }
+  }
+
+  @ParameterizedTest
+  @MethodSource("getClosableExpansions")
+  @DisplayName("A cancel setting edit expands the shared closable setter")
+  void shouldExpandClosableWhenOneCancelSettingChanges(String feature, String expandedCall)
+      throws IOException {
+    try (SourceWriteFixture fixture = new SourceWriteFixture(temporaryDirectory)) {
+      Path file = fixture.addSource(CLOSABLE_OWNER, CLOSABLE_SOURCE);
+      fixture.addComponent("dialog", Dialog.class,
+          List.of(new SourcePoint(CLOSABLE_OWNER, "ClosableDialogView.java", 9)));
+      List<ChangeRequest> edits = List.of(fixture.createChange("dialog", feature, false));
+      SourceCodeModifier modifier = fixture.getModifier();
+
+      modifier.apply(edits);
+
+      assertEquals(CLOSABLE_EXPECTED.formatted(expandedCall), Files.readString(file));
+    }
+  }
+
+  private static Stream<Arguments> getClosableExpansions() {
+    return Stream.of(
+        Arguments.of("DialogCancelOnEscKey",
+            "setCancelOnOutsideClick(true).setCancelOnEscKey(false)"),
+        Arguments.of("DialogCancelOnOutsideClick",
+            "setCancelOnOutsideClick(false).setCancelOnEscKey(true)"));
   }
 
   private Path addComponents(SourceWriteFixture fixture) throws IOException {

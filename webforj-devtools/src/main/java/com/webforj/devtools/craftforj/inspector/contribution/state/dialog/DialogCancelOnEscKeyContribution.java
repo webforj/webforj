@@ -31,6 +31,7 @@ public class DialogCancelOnEscKeyContribution extends ConcernContribution<Dialog
   /** {@inheritDoc} */
   @Override
   public Map<String, List<String>> getSourceMethodExpansions() {
-    return Map.of("setCloseable", List.of("setCancelOnOutsideClick", "setCancelOnEscKey"));
+    return Map.of("setCloseable", List.of("setCancelOnOutsideClick", "setCancelOnEscKey"),
+        "setClosable", List.of("setCancelOnOutsideClick", "setCancelOnEscKey"));
   }
 }
