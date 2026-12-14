@@ -16,8 +16,12 @@ import com.github.javaparser.ast.type.Type;
 import com.webforj.devtools.craftforj.source.model.TargetContext;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class AstFinderTest {
 
@@ -501,121 +505,43 @@ class AstFinderTest {
   @Nested
   class BoundComponentTypeMatches {
 
-    @Test
-    void shouldMatchWhenExpectedTypesContainTheClassOwnName() {
-      String code = """
-          class DrawerHeader extends Composite<FlexLayout> {
-          }
-          """;
+    @ParameterizedTest
+    @MethodSource("getTypeMatchCases")
+    void shouldMatchBoundComponentTypeOnlyWhenExpectedTypesFit(String code, Set<String> types,
+        boolean expected) {
       CompilationUnit cu = StaticJavaParser.parse(code);
 
-      assertTrue(AstFinder.boundComponentTypeMatches(cu, Set.of("DrawerHeader")));
+      assertEquals(expected, AstFinder.boundComponentTypeMatches(cu, types));
     }
 
-    @Test
-    void shouldMatchWhenExpectedTypesContainTheCompositeTypeArgument() {
-      String code = """
+    private static Stream<Arguments> getTypeMatchCases() {
+      return Stream.of(Arguments.of("""
           class DrawerHeader extends Composite<FlexLayout> {
           }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertTrue(AstFinder.boundComponentTypeMatches(cu, Set.of("FlexLayout")));
-    }
-
-    @Test
-    void shouldAcceptRawCompositeWithNoTypeArgument() {
-      String code = """
+          """, Set.of("DrawerHeader"), true), Arguments.of("""
+          class DrawerHeader extends Composite<FlexLayout> {
+          }
+          """, Set.of("FlexLayout"), true), Arguments.of("""
           class DrawerHeader extends Composite {
           }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertTrue(AstFinder.boundComponentTypeMatches(cu, Set.of("AnythingElse")));
-    }
-
-    @Test
-    void shouldRejectWhenNeitherClassNameNorTypeArgumentMatch() {
-      String code = """
+          """, Set.of("AnythingElse"), true), Arguments.of("""
           class DrawerHeader extends Composite<FlexLayout> {
           }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertFalse(AstFinder.boundComponentTypeMatches(cu, Set.of("SomethingElse")));
+          """, Set.of("SomethingElse"), false));
     }
   }
 
   @Nested
   class UsesBoundComponentPattern {
 
-    @Test
-    void shouldReturnTrueWhenUsingGetBoundComponentDirectly() {
-      String code = """
-          class DrawerHeader extends Composite<FlexLayout> {
-            public DrawerHeader() {
-              getBoundComponent().setDirection(FlexDirection.COLUMN);
-            }
-          }
-          """;
+    @ParameterizedTest
+    @MethodSource("getUsageCases")
+    void shouldDetectBoundComponentUsage(String code, int line, String type, boolean expected) {
       CompilationUnit cu = StaticJavaParser.parse(code);
 
-      assertTrue(AstFinder.usesBoundComponentPattern(cu, new TargetContext(2, "FlexLayout")));
-    }
+      TargetContext target = new TargetContext(line, type);
 
-    @Test
-    void shouldReturnFalseWhenGetBoundComponentAssignedToVariable() {
-      String code = """
-          class DrawerHeader extends Composite<FlexLayout> {
-            private FlexLayout self = getBoundComponent();
-
-            public DrawerHeader() {
-              self.setDirection(FlexDirection.COLUMN);
-            }
-          }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertFalse(AstFinder.usesBoundComponentPattern(cu, new TargetContext(2, "FlexLayout")));
-    }
-
-    @Test
-    void shouldReturnFalseForNonCompositeClass() {
-      String code = """
-          class Test {
-            public Test() {
-              Button button = new Button();
-            }
-          }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertFalse(AstFinder.usesBoundComponentPattern(cu, new TargetContext(2, "Button")));
-    }
-
-    @Test
-    void shouldReturnTrueForCompositeWithNoConstructor() {
-      String code = """
-          class DrawerHeader extends Composite<FlexLayout> {
-          }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertTrue(AstFinder.usesBoundComponentPattern(cu, new TargetContext(1, "FlexLayout")));
-    }
-
-    @Test
-    void shouldReturnTrueForCompositeWithEmptyConstructor() {
-      String code = """
-          class DrawerHeader extends Composite<FlexLayout> {
-            public DrawerHeader() {
-              // Empty constructor without getBoundComponent() calls yet
-            }
-          }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-
-      assertTrue(AstFinder.usesBoundComponentPattern(cu, new TargetContext(2, "FlexLayout")));
+      assertEquals(expected, AstFinder.usesBoundComponentPattern(cu, target));
     }
 
     @Test
@@ -632,6 +558,39 @@ class AstFinderTest {
       target.setAcceptableTypes(Set.of("ColumnsLayout", "FlexLayout"));
 
       assertFalse(AstFinder.usesBoundComponentPattern(cu, target));
+    }
+
+    private static Stream<Arguments> getUsageCases() {
+      return Stream.of(Arguments.of("""
+          class DrawerHeader extends Composite<FlexLayout> {
+            public DrawerHeader() {
+              getBoundComponent().setDirection(FlexDirection.COLUMN);
+            }
+          }
+          """, 2, "FlexLayout", true), Arguments.of("""
+          class DrawerHeader extends Composite<FlexLayout> {
+            private FlexLayout self = getBoundComponent();
+
+            public DrawerHeader() {
+              self.setDirection(FlexDirection.COLUMN);
+            }
+          }
+          """, 2, "FlexLayout", false), Arguments.of("""
+          class Test {
+            public Test() {
+              Button button = new Button();
+            }
+          }
+          """, 2, "Button", false), Arguments.of("""
+          class DrawerHeader extends Composite<FlexLayout> {
+          }
+          """, 1, "FlexLayout", true), Arguments.of("""
+          class DrawerHeader extends Composite<FlexLayout> {
+            public DrawerHeader() {
+              // Empty constructor without getBoundComponent() calls yet
+            }
+          }
+          """, 2, "FlexLayout", true));
     }
   }
 }

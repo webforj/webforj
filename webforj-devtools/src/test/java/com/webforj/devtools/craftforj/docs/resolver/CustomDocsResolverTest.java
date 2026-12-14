@@ -5,8 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.webforj.devtools.craftforj.docs.model.DocsQuery;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class CustomDocsResolverTest {
 
@@ -58,35 +62,18 @@ class CustomDocsResolverTest {
     assertTrue(result.contains("title: Test Client Component"));
   }
 
-  @Test
-  void shouldReturnNullWhenNoCustomDocsExist() {
-    DocsQuery request = new DocsQuery("com.example.NonExistent", "non-existent");
+  @ParameterizedTest
+  @MethodSource("getUnresolvableQueries")
+  void shouldReturnNullWhenNoCustomDocsExist(String serverComponent, String clientComponent) {
+    DocsQuery request = new DocsQuery(serverComponent, clientComponent);
     String result = resolver.resolve(request);
 
     assertNull(result);
   }
 
-  @Test
-  void shouldReturnNullForNullServerComponent() {
-    DocsQuery request = new DocsQuery(null, "non-existent");
-    String result = resolver.resolve(request);
-
-    assertNull(result);
-  }
-
-  @Test
-  void shouldReturnNullForEmptyServerComponent() {
-    DocsQuery request = new DocsQuery("", "non-existent");
-    String result = resolver.resolve(request);
-
-    assertNull(result);
-  }
-
-  @Test
-  void shouldReturnNullForBothNull() {
-    DocsQuery request = new DocsQuery(null, null);
-    String result = resolver.resolve(request);
-
-    assertNull(result);
+  private static Stream<Arguments> getUnresolvableQueries() {
+    return Stream.of(Arguments.of("com.example.NonExistent", "non-existent"),
+        Arguments.of(null, "non-existent"), Arguments.of("", "non-existent"),
+        Arguments.of(null, null));
   }
 }

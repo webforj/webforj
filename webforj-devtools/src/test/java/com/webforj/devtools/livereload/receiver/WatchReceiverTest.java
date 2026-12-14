@@ -22,11 +22,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class WatchReceiverTest {
@@ -42,31 +45,12 @@ class WatchReceiverTest {
     verify(server, never()).sendReloadMessage();
   }
 
-  @Test
-  void shouldReloadOnScriptChange() {
+  @ParameterizedTest
+  @MethodSource("getUnswappableChanges")
+  void shouldReloadWhenChangeCannotBeHotSwapped(boolean hotSwap, String line) {
     LiveReloadServer server = runningServer();
 
-    new WatchReceiver(server, true).handleLine("REBUILD main.js");
-
-    verify(server).sendReloadMessage();
-    verify(server, never()).sendResourceUpdateMessage(any(), any(), any());
-  }
-
-  @Test
-  void shouldReloadWhenAnyChangedPathIsUnswappable() {
-    LiveReloadServer server = runningServer();
-
-    new WatchReceiver(server, true).handleLine("REBUILD app.css main.js");
-
-    verify(server).sendReloadMessage();
-    verify(server, never()).sendResourceUpdateMessage(any(), any(), any());
-  }
-
-  @Test
-  void shouldReloadStylesheetChangeWhenHotSwapIsOff() {
-    LiveReloadServer server = runningServer();
-
-    new WatchReceiver(server, false).handleLine("REBUILD app.css");
+    new WatchReceiver(server, hotSwap).handleLine(line);
 
     verify(server).sendReloadMessage();
     verify(server, never()).sendResourceUpdateMessage(any(), any(), any());
@@ -257,6 +241,11 @@ class WatchReceiverTest {
       receiver.stop();
       Files.deleteIfExists(portFile);
     }
+  }
+
+  private static Stream<Arguments> getUnswappableChanges() {
+    return Stream.of(Arguments.of(true, "REBUILD main.js"),
+        Arguments.of(true, "REBUILD app.css main.js"), Arguments.of(false, "REBUILD app.css"));
   }
 
   private static LiveReloadServer runningServer() {
