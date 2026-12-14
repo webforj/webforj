@@ -345,7 +345,7 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
   /**
    * Sets whether closing the dialog by clicking outside or pressing the esc key is enabled.
    *
-   * @param closeable the closable
+   * @param closeable the closeable
    * @return the component itself
    * @see #setCancelOnOutsideClick(boolean)
    * @see #setCancelOnEscKey(boolean)
@@ -361,7 +361,7 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
   /**
    * Gets whether closing the dialog by clicking outside or pressing the esc key is enabled.
    *
-   * @return {@code true} if the dialog is closable, {@code false} otherwise
+   * @return {@code true} if the dialog is closeable, {@code false} otherwise
    * @see #isCancelOnOutsideClick()
    * @see #isCancelOnEscKey()
    * @deprecated Use {@link #isClosable()} instead.
@@ -374,7 +374,7 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
   /**
    * Sets whether closing the dialog by clicking outside or pressing the esc key is enabled.
    *
-   * @param closable the closeable
+   * @param closable the closable
    * @return the component itself
    * @see #setCancelOnOutsideClick(boolean)
    * @see #setCancelOnEscKey(boolean)
@@ -388,7 +388,7 @@ public class Dialog extends ElementCompositeContainer implements HasClassName<Di
   /**
    * Gets whether closing the dialog by clicking outside or pressing the esc key is enabled.
    *
-   * @return {@code true} if the dialog is closeable, {@code false} otherwise
+   * @return {@code true} if the dialog is closable, {@code false} otherwise
    * @see #isCancelOnOutsideClick()
    * @see #isCancelOnEscKey()
    */
