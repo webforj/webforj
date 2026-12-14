@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -24,6 +25,7 @@ import com.basis.startup.type.BBjVector;
 import com.webforj.App;
 import com.webforj.Environment;
 import com.webforj.Page;
+import com.webforj.ViewTransition;
 import com.webforj.component.Component;
 import com.webforj.component.element.ElementCompositeContainer;
 import com.webforj.component.element.annotation.NodeName;
@@ -37,6 +39,7 @@ import com.webforj.i18n.LocaleObserverRegistry;
 import com.webforj.i18n.TranslationResolver;
 import com.webforj.i18n.event.LocaleEvent;
 import com.webforj.router.annotation.FrameTitle;
+import com.webforj.router.annotation.RouteTransition;
 import com.webforj.router.concern.HasFrameTitle;
 import com.webforj.router.event.ActivateEvent;
 import com.webforj.router.event.DidEnterEvent;
@@ -133,6 +136,30 @@ class RouterTest {
     @SuppressWarnings("squid:S5778")
     void shouldThrowExceptionWhenNavigateToInvalidLocation() {
       assertThrows(NotFoundException.class, () -> router.navigate(new Location("/invalidPath")));
+    }
+
+    @Test
+    void shouldThrowWhenTheMatchedRouteHasNoComponent() {
+      registry = spy(registry);
+      when(registry.getComponentByRoute("/about")).thenReturn(Optional.empty());
+      router = new Router(registry, history);
+      Location location = new Location("/about");
+
+      NotFoundException thrown =
+          assertThrows(NotFoundException.class, () -> router.navigate(location));
+
+      assertEquals("Path matched but no component found for location: /about", thrown.getMessage());
+    }
+
+    @Test
+    void shouldLogTheNavigationWhenDebugIsOn() {
+      router.setDebug(true);
+
+      try (MockedStatic<RouterDevUtils> devUtils = mockStatic(RouterDevUtils.class)) {
+        router.navigate(new Location("/about"));
+
+        devUtils.verify(() -> RouterDevUtils.logNavigationAction(any(), eq(AboutView.class)));
+      }
     }
 
     @Test
@@ -796,6 +823,102 @@ class RouterTest {
     }
   }
 
+  @Nested
+  class ViewTransitions {
+    Page page;
+    ViewTransition transition;
+    Runnable done;
+
+    @BeforeEach
+    void setup() {
+      registry.register("/fade", FadeView.class);
+      registry.register("/zoom", ZoomView.class);
+      registry.register("/zoom/:id", ZoomView.class);
+      registry.register("/leaving", LeavingView.class);
+
+      page = Page.getCurrent();
+      transition = mock(ViewTransition.class);
+      done = mock(Runnable.class);
+      when(page.startViewTransition()).thenReturn(transition);
+      when(transition.onUpdate(any())).thenAnswer(invocation -> {
+        Consumer<Runnable> update = invocation.getArgument(0);
+        update.accept(done);
+        return transition;
+      });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldExitWithInheritedEnterTransitionThenEnterAndComplete() {
+      AtomicReference<Component> exiting = new AtomicReference<>();
+      Consumer<Optional<? extends Component>> onComplete = mock(Consumer.class);
+      router.navigate(new Location("/fade"), c -> exiting.set(c.orElseThrow()));
+      clearInvocations(transition, done);
+
+      router.navigate(new Location("/zoom"), onComplete);
+
+      InOrder order = inOrder(transition, done, onComplete);
+      order.verify(transition).exit(exiting.get(), ViewTransition.FADE);
+      order.verify(transition).enter(any(ZoomView.class), eq(ViewTransition.ZOOM));
+      order.verify(done).run();
+      order.verify(onComplete).accept(any());
+      order.verify(transition).start();
+    }
+
+    @Test
+    void shouldExitWithTheExitTransitionOfTheLeavingView() {
+      AtomicReference<Component> exiting = new AtomicReference<>();
+      router.navigate(new Location("/leaving"), c -> exiting.set(c.orElseThrow()));
+      clearInvocations(transition, done);
+
+      router.navigate(new Location("/about"));
+
+      verify(transition).exit(exiting.get(), ViewTransition.SLIDE_LEFT);
+      verify(transition, never()).enter(any(), any());
+      verify(done).run();
+    }
+
+    @Test
+    void shouldEnterWithoutExitOnTheFirstNavigation() {
+      router.navigate(new Location("/zoom"));
+
+      verify(transition, never()).exit(any(), any());
+      verify(transition).enter(any(ZoomView.class), eq(ViewTransition.ZOOM));
+      verify(transition).start();
+    }
+
+    @Test
+    void shouldNotStartTransitionWhenNavigatingToTheSameView() {
+      router.navigate(new Location("/zoom/1"));
+
+      router.navigate(new Location("/zoom/2"));
+
+      verify(page).startViewTransition();
+    }
+
+    @Test
+    void shouldNotExitWhenTheExitingViewHasNoTransition() {
+      router.navigate(new Location("/about"));
+
+      router.navigate(new Location("/zoom"));
+
+      verify(transition, never()).exit(any(), any());
+      verify(transition).enter(any(ZoomView.class), eq(ViewTransition.ZOOM));
+    }
+
+    @Test
+    void shouldCompleteWithoutEnterWhenTheTargetIsVetoed() {
+      AtomicReference<Optional<? extends Component>> result = new AtomicReference<>();
+      router.onWillEnter(event -> event.veto(true));
+
+      router.navigate(new Location("/zoom"), result::set);
+
+      verify(transition, never()).enter(any(), any());
+      verify(done).run();
+      assertTrue(result.get().isEmpty());
+    }
+  }
+
   static Frame mockTitledFrame() {
     Frame frame = mock(Frame.class);
     AtomicReference<String> title = new AtomicReference<>();
@@ -818,6 +941,21 @@ class RouterTest {
   @NodeName("view-about")
   public static class AboutView extends ElementCompositeContainer {
     // Mock implementation
+  }
+
+  @NodeName("view-fade")
+  @RouteTransition(enter = ViewTransition.FADE)
+  public static class FadeView extends ElementCompositeContainer {
+  }
+
+  @NodeName("view-zoom")
+  @RouteTransition(enter = ViewTransition.ZOOM)
+  public static class ZoomView extends ElementCompositeContainer {
+  }
+
+  @NodeName("view-leaving")
+  @RouteTransition(exit = ViewTransition.SLIDE_LEFT)
+  public static class LeavingView extends ElementCompositeContainer {
   }
 
   @NodeName("view-titled")

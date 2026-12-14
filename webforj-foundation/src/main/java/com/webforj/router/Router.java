@@ -187,96 +187,43 @@ public class Router {
     Objects.requireNonNull(location, "Location must not be null");
 
     Location locationRootless = detachRoot(location);
-    Optional<RoutePattern> routePattern = getRoutePatternByLocation(locationRootless);
-    Optional<Class<? extends Component>> componentClass = routePattern.map(RoutePattern::getPattern)
-        .map(c -> registry.getComponentByRoute(c).orElse(null));
+    RoutePattern routePattern = getRoutePatternByLocation(locationRootless).orElseThrow(
+        () -> new NotFoundException("Failed to match route for location: " + location));
+    Class<? extends Component> componentClass = registry
+        .getComponentByRoute(routePattern.getPattern()).orElseThrow(() -> new NotFoundException(
+            "Path matched but no component found for location: " + location));
 
-    if (!routePattern.isPresent()) {
-      throw new NotFoundException("Failed to match route for location: " + location.toString());
-    }
 
-    if (!componentClass.isPresent()) {
-      throw new NotFoundException(
-          "Path matched but no component found for location: " + location.toString());
-    }
-
-    RoutePattern matchedPattern = routePattern.get();
-    NavigationContext context = new NavigationContext();
-    context.setRouter(this);
-    context.setComponent(null);
-    context.setLocation(locationRootless);
-    context.setOptions(options);
-    context.setRoutePattern(matchedPattern);
-    context.setRouteParameters(
-        ParametersBag.of(matchedPattern.getParameters(locationRootless.getSegments().getPath())));
+    NavigationContext context = createNavigationContext(routePattern, locationRootless, options);
 
     if (isDebug()) {
-      RouterDevUtils.logNavigationAction(context, componentClass.orElse(null));
+      RouterDevUtils.logNavigationAction(context, componentClass);
     }
 
     // remove the history state listener to avoid loops (MemoryHistory)
     removeHistoryStateListener();
 
-    Class<? extends Component> targetClass = componentClass.get();
-
     // Get the leaf component being exited (deepest in current hierarchy)
     Component exitingComponent = getExitingComponent();
 
     // Find transitions (inherit from parent if not defined on component)
-    String enterType = findEnterTransition(targetClass);
-    String exitType =
-        exitingComponent != null ? findExitTransition(exitingComponent.getClass()) : null;
-
-    // If exit not found, fallback to exiting component's inherited ent
-    if (exitType == null && exitingComponent != null) {
-      String inheritedEnter = findEnterTransition(exitingComponent.getClass());
-      if (inheritedEnter != null && !ViewTransition.NONE.equals(inheritedEnter)) {
-        exitType = inheritedEnter;
-      }
-    }
+    String enterType = findEnterTransition(componentClass);
+    String exitType = resolveExitTransition(exitingComponent);
 
     // Skip transition if navigating to the same view
-    boolean sameView = exitingComponent != null && targetClass.isInstance(exitingComponent);
+    boolean sameView = exitingComponent != null && componentClass.isInstance(exitingComponent);
 
     boolean hasTransition = !sameView && (enterType != null || exitType != null);
 
     if (!hasTransition) {
-      renderer.render(targetClass, context, component -> {
-        component.ifPresent(c -> handleNavigateComplete(c, context));
-        if (onComplete != null) {
-          onComplete.accept(component);
-        }
-        addHistoryStateListener();
-      });
+      startRender(componentClass, context, onComplete);
     } else {
       ViewTransition vt = Page.getCurrent().startViewTransition();
-
-      // Apply exit transition to exiting component (may be inherited from parent)
       if (exitingComponent != null && exitType != null) {
         vt.exit(exitingComponent, exitType);
       }
 
-      final String finalEnterType = enterType;
-      vt.onUpdate(done -> { // NOSONAR
-        renderer.render(targetClass, context, component -> {
-          // Apply enter transition to target (may be inherited from parent)
-          if (component.isPresent() && finalEnterType != null) {
-            vt.enter(component.get(), finalEnterType);
-          }
-
-          // Call lifecycle observers BEFORE done() so morph element names are set
-          component.ifPresent(c -> handleNavigateComplete(c, context));
-
-          // Signal that async update is complete - view transition can now capture new state
-          done.run();
-
-          if (onComplete != null) {
-            onComplete.accept(component);
-          }
-
-          addHistoryStateListener();
-        });
-      }).start();
+      startTransitionRender(vt, componentClass, context, enterType, onComplete);
     }
   }
 
@@ -924,6 +871,63 @@ public class Router {
     }
 
     return renderer.getRenderedComponent(path.getData()).orElse(null);
+  }
+
+  private NavigationContext createNavigationContext(RoutePattern matchedPattern,
+      Location locationRootless, NavigationOptions options) {
+    NavigationContext context = new NavigationContext();
+    context.setRouter(this);
+    context.setComponent(null);
+    context.setLocation(locationRootless);
+    context.setOptions(options);
+    context.setRoutePattern(matchedPattern);
+    context.setRouteParameters(
+        ParametersBag.of(matchedPattern.getParameters(locationRootless.getSegments().getPath())));
+
+    return context;
+  }
+
+  private String resolveExitTransition(Component exitingComponent) {
+    if (exitingComponent == null) {
+      return null;
+    }
+
+    String exitType = findExitTransition(exitingComponent.getClass());
+
+    return exitType != null ? exitType : findEnterTransition(exitingComponent.getClass());
+  }
+
+  private void startRender(Class<? extends Component> targetClass, NavigationContext context,
+      Consumer<Optional<? extends Component>> onComplete) {
+    renderer.render(targetClass, context, component -> {
+      component.ifPresent(c -> handleNavigateComplete(c, context));
+      if (onComplete != null) {
+        onComplete.accept(component);
+      }
+
+      addHistoryStateListener();
+    });
+  }
+
+  private void startTransitionRender(ViewTransition vt, Class<? extends Component> targetClass,
+      NavigationContext context, String enterType,
+      Consumer<Optional<? extends Component>> onComplete) {
+    vt.onUpdate(done -> { // NOSONAR
+      renderer.render(targetClass, context, component -> {
+        if (component.isPresent() && enterType != null) {
+          vt.enter(component.get(), enterType);
+        }
+
+        component.ifPresent(c -> handleNavigateComplete(c, context));
+        done.run();
+
+        if (onComplete != null) {
+          onComplete.accept(component);
+        }
+
+        addHistoryStateListener();
+      });
+    }).start();
   }
 
   private String findEnterTransition(Class<? extends Component> componentClass) {
