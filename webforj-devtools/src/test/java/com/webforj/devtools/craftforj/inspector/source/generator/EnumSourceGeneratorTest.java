@@ -9,7 +9,10 @@ import com.webforj.devtools.craftforj.inspector.model.FeatureProperty;
 import com.webforj.devtools.craftforj.inspector.source.generator.SourceGenerator.GeneratorContext;
 import com.webforj.devtools.craftforj.source.SourceModificationException;
 import com.webforj.devtools.craftforj.source.model.SourceChange;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class EnumSourceGeneratorTest {
 
@@ -33,50 +36,10 @@ class EnumSourceGeneratorTest {
     assertTrue(change.getImports().get(0).contains("TestTheme"));
   }
 
-  @Test
-  void shouldThrowForEmptyValue() {
-    var context = ctx("setTheme", "");
-    assertThrows(SourceModificationException.class, () -> {
-      generator.generate(context);
-    });
-  }
-
-  @Test
-  void shouldThrowForNullValue() {
-    var context = ctx("setTheme", null);
-    assertThrows(SourceModificationException.class, () -> {
-      generator.generate(context);
-    });
-  }
-
-  @Test
-  void shouldThrowForInvalidEnumFormat() {
-    var context = ctx("setTheme", "PRIMARY");
-    assertThrows(SourceModificationException.class, () -> {
-      generator.generate(context);
-    });
-  }
-
-  @Test
-  void shouldThrowForNonExistentEnumClass() {
-    var context = ctx("setTheme", "com.nonexistent.Theme.PRIMARY");
-    assertThrows(SourceModificationException.class, () -> {
-      generator.generate(context);
-    });
-  }
-
-  @Test
-  void shouldThrowForNonEnumClass() {
-    var context = ctx("setTheme", "java.lang.String.PRIMARY");
-    assertThrows(SourceModificationException.class, () -> {
-      generator.generate(context);
-    });
-  }
-
-  @Test
-  void shouldThrowForInvalidEnumConstant() {
-    String fqn = TestTheme.class.getName() + ".NONEXISTENT";
-    var context = ctx("setTheme", fqn);
+  @ParameterizedTest
+  @MethodSource("getInvalidValues")
+  void shouldThrowForInvalidValue(String value) {
+    var context = ctx("setTheme", value);
     assertThrows(SourceModificationException.class, () -> {
       generator.generate(context);
     });
@@ -94,6 +57,11 @@ class EnumSourceGeneratorTest {
     assertTrue(importName.contains(".TestTheme"), "Import should use dots for nested classes");
     assertTrue(!importName.contains("$"), "Import should not contain $ for nested classes");
     assertEquals(TestTheme.class.getCanonicalName(), importName);
+  }
+
+  private static Stream<String> getInvalidValues() {
+    return Stream.of("", null, "PRIMARY", "com.nonexistent.Theme.PRIMARY",
+        "java.lang.String.PRIMARY", TestTheme.class.getName() + ".NONEXISTENT");
   }
 
   enum TestTheme {

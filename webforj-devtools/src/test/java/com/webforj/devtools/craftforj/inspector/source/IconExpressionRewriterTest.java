@@ -9,8 +9,12 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.webforj.devtools.craftforj.source.SourceModificationException;
 import com.webforj.devtools.craftforj.source.model.TargetContext;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("IconExpressionRewriter")
 class IconExpressionRewriterTest {
@@ -137,58 +141,38 @@ class IconExpressionRewriterTest {
     assertTrue(cu.toString().contains("add(new IconButton(FeatherIcon.BELL.create()))"));
   }
 
-  @Test
-  @DisplayName("fails when multiple icon expressions share the line")
-  void shouldFailOnAmbiguousLine() {
-    String code = """
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("getUnrewritableSources")
+  @DisplayName("fails when the line holds no single rewritable icon expression")
+  void shouldFailOnUnrewritableLine(String message, String code, String componentType) {
+    CompilationUnit cu = StaticJavaParser.parse(code);
+    TargetContext target = new TargetContext(3, componentType);
+
+    SourceModificationException e = assertThrows(SourceModificationException.class,
+        () -> IconExpressionRewriter.rewrite(cu, target, "feather:bell"));
+
+    assertTrue(e.getMessage().contains(message));
+  }
+
+  private static Stream<Arguments> getUnrewritableSources() {
+    return Stream.of(Arguments.of("Multiple icon expressions", """
         class MyView {
           void init() {
             add(TablerIcon.create("a"), TablerIcon.create("b"));
           }
         }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    SourceModificationException e = assertThrows(SourceModificationException.class,
-        () -> IconExpressionRewriter.rewrite(cu, new TargetContext(3, "Icon"), "feather:bell"));
-
-    assertTrue(e.getMessage().contains("Multiple icon expressions"));
-  }
-
-  @Test
-  @DisplayName("fails when no icon expression exists at the line")
-  void shouldFailWhenNoIconExpression() {
-    String code = """
+        """, "Icon"), Arguments.of("No icon expression", """
         class MyView {
           void init() {
             btn.setText("Hello");
           }
         }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    SourceModificationException e = assertThrows(SourceModificationException.class,
-        () -> IconExpressionRewriter.rewrite(cu, new TargetContext(3, "Icon"), "feather:bell"));
-
-    assertTrue(e.getMessage().contains("No icon expression"));
-  }
-
-  @Test
-  @DisplayName("fails on a creation without literal name and pool arguments")
-  void shouldFailOnCreationWithoutLiterals() {
-    String code = """
+        """, "Icon"), Arguments.of("Cannot rewrite icon creation", """
         class MyView {
           void init(Icon existing) {
             add(new IconButton(existing));
           }
         }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    SourceModificationException e =
-        assertThrows(SourceModificationException.class, () -> IconExpressionRewriter.rewrite(cu,
-            new TargetContext(3, "IconButton"), "feather:bell"));
-
-    assertTrue(e.getMessage().contains("Cannot rewrite icon creation"));
+        """, "IconButton"));
   }
 }
