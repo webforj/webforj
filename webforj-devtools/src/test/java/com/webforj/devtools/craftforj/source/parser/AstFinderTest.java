@@ -545,7 +545,7 @@ class AstFinderTest {
     }
 
     @Test
-    void shouldRejectCompositeOfUnrelatedTypeWhenAcceptableTypesAreAHierarchy() {
+    void shouldRejectCompositeOfUnrelatedTypeWhenAcceptableTypesAreHierarchies() {
       String code = """
           class DrawerHeader extends Composite<Div> {
             public DrawerHeader() {
