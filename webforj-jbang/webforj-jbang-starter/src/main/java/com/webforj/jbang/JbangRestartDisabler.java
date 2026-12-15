@@ -21,6 +21,7 @@ public final class JbangRestartDisabler implements SpringApplicationRunListener 
   /**
    * Creates the run listener.
    */
+  @SuppressWarnings("java:S1118")
   public JbangRestartDisabler() {
     System.setProperty(RESTART_ENABLED_PROPERTY, "false");
   }
