@@ -71,5 +71,16 @@ class HasOptionsMixinTest {
 
       verify(spinner).setListIndex(1);
     }
+
+    @Test
+    void shouldWrapOptionIndexWhenControlIsNotNull() throws BBjException {
+      List<String> options = Arrays.asList("zero", "one", "two");
+      hasOptionsMixin.setOptions(options);
+
+      hasOptionsMixin.setOptionIndex(5);
+
+      verify(spinner).setListIndex(2);
+    }
+
   }
 }
