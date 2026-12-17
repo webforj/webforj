@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -41,9 +43,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class McpHostTest {
+  private static final Pattern CALL_ID = Pattern.compile("request\\(\"([^\"]+)\"");
 
   private final Page page = mock(Page.class);
   private final McpHost host = new McpHost(page);
+
+  private static String getCallIdOf(String js) {
+    Matcher matcher = CALL_ID.matcher(js);
+    assertTrue(matcher.find());
+
+    return matcher.group(1);
+  }
 
   @Test
   @DisplayName("Should deliver the complete tool arguments to the view")
@@ -235,8 +245,7 @@ class McpHostTest {
     ArgumentCaptor<String> js = ArgumentCaptor.forClass(String.class);
     verify(page).executeJsVoidAsync(js.capture());
     assertTrue(js.getValue().contains("tools/call"));
-    String callId = js.getValue().replaceAll(".*request\\(\"([^\"]+)\".*", "$1");
-
+    String callId = getCallIdOf(js.getValue());
     AtomicReference<CallToolResult> answer = new AtomicReference<>();
     pending.thenAccept(answer::set);
     host.dispatchHostMessage("""
@@ -259,8 +268,7 @@ class McpHostTest {
     ArgumentCaptor<String> js = ArgumentCaptor.forClass(String.class);
     verify(page).executeJsVoidAsync(js.capture());
     assertTrue(js.getValue().contains("ui/message"));
-    String callId = js.getValue().replaceAll(".*request\\(\"([^\"]+)\".*", "$1");
-
+    String callId = getCallIdOf(js.getValue());
     AtomicReference<Throwable> failure = new AtomicReference<>();
     pending.exceptionally(thrown -> {
       failure.set(thrown);
@@ -304,8 +312,7 @@ class McpHostTest {
 
     ArgumentCaptor<String> js = ArgumentCaptor.forClass(String.class);
     verify(page).executeJsVoidAsync(js.capture());
-    String callId = js.getValue().replaceAll(".*request\\(\"([^\"]+)\".*", "$1");
-
+    String callId = getCallIdOf(js.getValue());
     AtomicReference<McpAppDisplayMode> settled = new AtomicReference<>();
     pending.thenAccept(settled::set);
     host.dispatchHostMessage("""
