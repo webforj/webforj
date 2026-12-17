@@ -75,7 +75,7 @@ class HasOptionsMixin implements HasOptions<HasOptionsMixin> {
 
     if (spinner != null) {
       try {
-        spinner.setListIndex(index);
+        spinner.setListIndex(this.optionIndex);
       } catch (BBjException e) {
         throw new WebforjRuntimeException(e);
       }
