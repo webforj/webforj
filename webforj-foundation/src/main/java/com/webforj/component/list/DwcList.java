@@ -1,6 +1,7 @@
 package com.webforj.component.list;
 
 import com.basis.bbj.proxies.sysgui.BBjComboBox;
+import com.basis.bbj.proxies.sysgui.BBjListBox;
 import com.basis.bbj.proxies.sysgui.ListBehavior;
 import com.basis.startup.type.BBjException;
 import com.basis.startup.type.BBjVector;
@@ -970,12 +971,14 @@ public abstract class DwcList<T extends DwcValidatableComponent<T, V>, V>
      */
     private void setTextAt(int index, String text) {
       ListBehavior list = inferList();
-      if (list instanceof BBjComboBox) {
-        try {
-          ((BBjComboBox) list).setTextAt(index, text);
-        } catch (BBjException e) {
-          throw new WebforjRuntimeException(e);
+      try {
+        if (list instanceof BBjComboBox comboBox) {
+          comboBox.setTextAt(index, text);
+        } else if (list instanceof BBjListBox listBox) {
+          listBox.setTextAt(index, text);
         }
+      } catch (BBjException e) {
+        throw new WebforjRuntimeException(e);
       }
     }
   }
