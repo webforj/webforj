@@ -3,15 +3,23 @@ package com.webforj.component.window;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.basis.bbj.proxies.BBjSysGui;
 import com.basis.bbj.proxies.sysgui.BBjTopLevelWindow;
 import com.basis.startup.type.BBjException;
+import com.basis.startup.type.BBjNumber;
+import com.webforj.Environment;
 import com.webforj.component.window.Frame.Area;
+import com.webforj.exceptions.WebforjAppInitializeException;
 import com.webforj.exceptions.WebforjRuntimeException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.MockedStatic;
 
 class FrameTest {
 
@@ -38,6 +47,49 @@ class FrameTest {
     assertThrows(IllegalArgumentException.class, () -> {
       frame.add(frame2);
     });
+  }
+
+  @Nested
+  class TitleApi {
+    Environment environment;
+    BBjTopLevelWindow titledWindow;
+
+    @BeforeEach
+    void setup() throws BBjException {
+      titledWindow = mock(BBjTopLevelWindow.class);
+      environment = mock(Environment.class);
+      BBjSysGui sysGui = mock(BBjSysGui.class);
+      when(environment.getSysGui()).thenReturn(sysGui);
+      when(sysGui.getAvailableContext()).thenReturn(7);
+      when(sysGui.addWindow(any(BBjNumber.class), eq(""), any(byte[].class)))
+          .thenReturn(titledWindow);
+    }
+
+    @Test
+    void shouldNotUseTheTitleAsTheName() throws BBjException, WebforjAppInitializeException {
+      try (MockedStatic<Environment> mockedEnvironment = mockStatic(Environment.class)) {
+        mockedEnvironment.when(Environment::getCurrent).thenReturn(environment);
+
+        Frame titledFrame = new Frame("Customer List");
+
+        assertEquals("", titledFrame.getName());
+        verify(titledWindow).setText("Customer List");
+        verify(titledWindow, never()).setName(anyString());
+      }
+    }
+
+    @Test
+    void shouldSendAnExplicitNameToTheWindow() throws BBjException, WebforjAppInitializeException {
+      try (MockedStatic<Environment> mockedEnvironment = mockStatic(Environment.class)) {
+        mockedEnvironment.when(Environment::getCurrent).thenReturn(environment);
+
+        Frame titledFrame = new Frame("Customer List");
+        titledFrame.setName("orders");
+
+        assertEquals("orders", titledFrame.getName());
+        verify(titledWindow).setName("orders");
+      }
+    }
   }
 
   @Nested
