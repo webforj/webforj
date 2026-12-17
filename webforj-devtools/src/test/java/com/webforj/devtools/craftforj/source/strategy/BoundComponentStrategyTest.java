@@ -1,5 +1,6 @@
 package com.webforj.devtools.craftforj.source.strategy;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,8 +11,12 @@ import com.webforj.devtools.craftforj.source.model.ModificationContext;
 import com.webforj.devtools.craftforj.source.model.SourceChange;
 import com.webforj.devtools.craftforj.source.model.TargetContext;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class BoundComponentStrategyTest {
 
@@ -22,54 +27,15 @@ class BoundComponentStrategyTest {
     strategy = new BoundComponentStrategy();
   }
 
-  @Test
-  void shouldHandleCompositeWithGetBoundComponent() {
-    String code = """
-        class DrawerHeader extends Composite<FlexLayout> {
-          public DrawerHeader() {
-            getBoundComponent().setDirection(FlexDirection.COLUMN);
-          }
-        }
-        """;
+  @ParameterizedTest
+  @MethodSource("getHandleCases")
+  void shouldHandleOnlyCompositesUsingGetBoundComponent(String code, int line, String type,
+      boolean expected) {
     CompilationUnit cu = StaticJavaParser.parse(code);
 
-    boolean canHandle = strategy.canHandle(cu, new TargetContext(2, "FlexLayout"));
+    boolean canHandle = strategy.canHandle(cu, new TargetContext(line, type));
 
-    assertTrue(canHandle);
-  }
-
-  @Test
-  void shouldNotHandleNonCompositeClass() {
-    String code = """
-        class Test {
-          void method() {
-            Button button = new Button();
-          }
-        }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    boolean canHandle = strategy.canHandle(cu, new TargetContext(3, "Button"));
-
-    assertFalse(canHandle);
-  }
-
-  @Test
-  void shouldNotHandleCompositeWithVariableAssignment() {
-    String code = """
-        class DrawerHeader extends Composite<FlexLayout> {
-          private FlexLayout self = getBoundComponent();
-
-          public DrawerHeader() {
-            self.setDirection(FlexDirection.COLUMN);
-          }
-        }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    boolean canHandle = strategy.canHandle(cu, new TargetContext(2, "FlexLayout"));
-
-    assertFalse(canHandle);
+    assertEquals(expected, canHandle);
   }
 
   @Test
@@ -140,34 +106,6 @@ class BoundComponentStrategyTest {
   }
 
   @Test
-  void shouldHandleCompositeWithNoConstructor() {
-    String code = """
-        class DrawerHeader extends Composite<FlexLayout> {
-        }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    boolean canHandle = strategy.canHandle(cu, new TargetContext(1, "FlexLayout"));
-
-    assertTrue(canHandle);
-  }
-
-  @Test
-  void shouldHandleCompositeWithEmptyConstructor() {
-    String code = """
-        class DrawerHeader extends Composite<FlexLayout> {
-          DrawerHeader() {
-          }
-        }
-        """;
-    CompilationUnit cu = StaticJavaParser.parse(code);
-
-    boolean canHandle = strategy.canHandle(cu, new TargetContext(2, "FlexLayout"));
-
-    assertTrue(canHandle);
-  }
-
-  @Test
   void shouldAddSetterToEmptyConstructor() {
     String code = """
         class DrawerHeader extends Composite<FlexLayout> {
@@ -219,5 +157,37 @@ class BoundComponentStrategyTest {
 
     boolean canHandleLine4 = strategy.canHandle(cu, new TargetContext(4, "Div"));
     assertTrue(canHandleLine4);
+  }
+
+  private static Stream<Arguments> getHandleCases() {
+    return Stream.of(Arguments.of("""
+        class DrawerHeader extends Composite<FlexLayout> {
+          public DrawerHeader() {
+            getBoundComponent().setDirection(FlexDirection.COLUMN);
+          }
+        }
+        """, 2, "FlexLayout", true), Arguments.of("""
+        class Test {
+          void method() {
+            Button button = new Button();
+          }
+        }
+        """, 3, "Button", false), Arguments.of("""
+        class DrawerHeader extends Composite<FlexLayout> {
+          private FlexLayout self = getBoundComponent();
+
+          public DrawerHeader() {
+            self.setDirection(FlexDirection.COLUMN);
+          }
+        }
+        """, 2, "FlexLayout", false), Arguments.of("""
+        class DrawerHeader extends Composite<FlexLayout> {
+        }
+        """, 1, "FlexLayout", true), Arguments.of("""
+        class DrawerHeader extends Composite<FlexLayout> {
+          DrawerHeader() {
+          }
+        }
+        """, 2, "FlexLayout", true));
   }
 }

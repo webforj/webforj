@@ -16,8 +16,12 @@ import com.github.javaparser.ast.stmt.BlockStmt;
 import com.github.javaparser.ast.stmt.Statement;
 import com.webforj.devtools.craftforj.source.model.SourceChange;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class AstModifierTest {
 
@@ -360,60 +364,16 @@ class AstModifierTest {
   @Nested
   class GenerateFreeVariableName {
 
-    @Test
-    void shouldReturnBaseNameWhenAvailable() {
-      String code = """
-          class Test {
-            void method() {
-              String other = "test";
-            }
-          }
-          """;
+    @ParameterizedTest
+    @MethodSource("getFreeVariableNameCases")
+    void shouldGenerateFreeVariableName(String code, String expected) {
       CompilationUnit cu = StaticJavaParser.parse(code);
       BlockStmt block =
           cu.findFirst(ClassOrInterfaceDeclaration.class).get().getMethods().get(0).getBody().get();
 
       String name = AstModifier.generateFreeVariableName("button", block);
 
-      assertEquals("button", name);
-    }
-
-    @Test
-    void shouldAppendSuffixWhenNameTaken() {
-      String code = """
-          class Test {
-            void method() {
-              Button button = new Button();
-            }
-          }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-      BlockStmt block =
-          cu.findFirst(ClassOrInterfaceDeclaration.class).get().getMethods().get(0).getBody().get();
-
-      String name = AstModifier.generateFreeVariableName("button", block);
-
-      assertEquals("button2", name);
-    }
-
-    @Test
-    void shouldIncrementSuffixUntilAvailable() {
-      String code = """
-          class Test {
-            void method() {
-              Button button = new Button();
-              Button button2 = new Button();
-              Button button3 = new Button();
-            }
-          }
-          """;
-      CompilationUnit cu = StaticJavaParser.parse(code);
-      BlockStmt block =
-          cu.findFirst(ClassOrInterfaceDeclaration.class).get().getMethods().get(0).getBody().get();
-
-      String name = AstModifier.generateFreeVariableName("button", block);
-
-      assertEquals("button4", name);
+      assertEquals(expected, name);
     }
 
     @Test
@@ -454,6 +414,30 @@ class AstModifierTest {
 
       assertEquals("button5", AstModifier.generateFreeVariableName("button", type));
       assertEquals("label", AstModifier.generateFreeVariableName("label", type));
+    }
+
+    private static Stream<Arguments> getFreeVariableNameCases() {
+      return Stream.of(Arguments.of("""
+          class Test {
+            void method() {
+              String other = "test";
+            }
+          }
+          """, "button"), Arguments.of("""
+          class Test {
+            void method() {
+              Button button = new Button();
+            }
+          }
+          """, "button2"), Arguments.of("""
+          class Test {
+            void method() {
+              Button button = new Button();
+              Button button2 = new Button();
+              Button button3 = new Button();
+            }
+          }
+          """, "button4"));
     }
   }
 
