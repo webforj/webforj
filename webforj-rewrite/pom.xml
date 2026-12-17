@@ -84,6 +84,12 @@
     </dependency>
     <dependency>
       <groupId>com.webforj</groupId>
+      <artifactId>webforj-dialog</artifactId>
+      <version>${webforj.previous.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.webforj</groupId>
       <artifactId>webforj-table</artifactId>
       <version>${webforj.previous.version}</version>
       <scope>test</scope>
