@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Unit tests for ResourceResolver.
@@ -61,21 +63,13 @@ class ResourceResolverTest {
     assertTrue(exception.getMessage().contains("Use ws:// or context://"));
   }
 
-  @Test
-  void testDirectoryTraversalPrevention() {
+  @ParameterizedTest(name = "prevent traversal by url {0}")
+  @ValueSource(strings = {"context://../../../etc/passwd", "ws://../../../etc/passwd",
+      "webserver://../../../etc/passwd"})
+  void testDirectoryTraversalPrevention(String url) {
     // Attempt to escape resources root
     SecurityException exception = assertThrows(SecurityException.class, () -> {
-      resolver.resolve("context://../../../etc/passwd");
-    });
-
-    assertTrue(exception.getMessage().contains("Path traversal detected"));
-  }
-
-  @Test
-  void testDirectoryTraversalWithWs() {
-    // Attempt to escape via ws protocol
-    SecurityException exception = assertThrows(SecurityException.class, () -> {
-      resolver.resolve("ws://../../../etc/passwd");
+      resolver.resolve(url);
     });
 
     assertTrue(exception.getMessage().contains("Path traversal detected"));
@@ -104,15 +98,6 @@ class ResourceResolverTest {
     Path webserverResolved = resolver.resolve("webserver://js/app.js");
 
     assertEquals(wsResolved, webserverResolved);
-  }
-
-  @Test
-  void testDirectoryTraversalWithWebserver() {
-    SecurityException exception = assertThrows(SecurityException.class, () -> {
-      resolver.resolve("webserver://../../../etc/passwd");
-    });
-
-    assertTrue(exception.getMessage().contains("Path traversal detected"));
   }
 
   @Test
