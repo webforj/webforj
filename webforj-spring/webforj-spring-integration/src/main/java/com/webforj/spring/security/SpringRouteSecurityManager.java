@@ -14,7 +14,6 @@ import jakarta.annotation.PostConstruct;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 
 /**
@@ -26,12 +25,20 @@ import org.springframework.context.ApplicationContext;
 public class SpringRouteSecurityManager extends AbstractRouteSecurityManager {
   private static final Logger logger = System.getLogger(SpringRouteSecurityManager.class.getName());
   private final SpringRouteSecurityContext securityContext = new SpringRouteSecurityContext();
+  private final SpringRouteSecurityConfiguration configuration;
+  private final ApplicationContext applicationContext;
 
-  @Autowired
-  private SpringRouteSecurityConfiguration configuration;
-
-  @Autowired
-  private ApplicationContext applicationContext;
+  /**
+   * Creates the security manager.
+   *
+   * @param configuration the route security configuration
+   * @param applicationContext the application context that holds the evaluators
+   */
+  public SpringRouteSecurityManager(SpringRouteSecurityConfiguration configuration,
+      ApplicationContext applicationContext) {
+    this.configuration = configuration;
+    this.applicationContext = applicationContext;
+  }
 
   /**
    * Initializes the security manager by registering built-in and custom evaluators.
