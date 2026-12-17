@@ -158,6 +158,7 @@ public class Table<T> extends HtmlComponent<Table<T>> implements HasRepository<T
         return table.__cellPart__[cell.row.id][cell.id];
       }
       """;
+  private static final String COLUMN_GROUGS = "columnGroups";
 
   private final Gson gson = new Gson();
   private final EntityKeysRegistry keyRegistry = new EntityKeysRegistry();
@@ -220,7 +221,7 @@ public class Table<T> extends HtmlComponent<Table<T>> implements HasRepository<T
       PropertyDescriptor.property("rowsBorder", true);
   private final PropertyDescriptor<Boolean> striped = PropertyDescriptor.property("striped", false);
   private final PropertyDescriptor<List<ColumnGroup>> columnGroupsProp =
-      PropertyDescriptor.property("columnGroups", null);
+      PropertyDescriptor.property(COLUMN_GROUGS, null);
 
   /**
    * Construct a new Table.
@@ -1719,14 +1720,14 @@ public class Table<T> extends HtmlComponent<Table<T>> implements HasRepository<T
     ElementEventOptions options = new ElementEventOptions();
     options.addData("columns", "JSON.stringify(event.detail.columns)");
     options.addData("source", "event.detail.source");
-    options.addData("columnGroups",
+    options.addData(COLUMN_GROUGS,
         "event.detail.columnGroups ? JSON.stringify(event.detail.columnGroups) : null");
     el.addEventListener("dwc-state-changed", e -> {
       Map<String, Object> data = e.getData();
       List<ColumnState> columnStates = gson.fromJson((String) data.get("columns"),
           new TypeToken<List<ColumnState>>() {}.getType());
       String source = (String) data.get("source");
-      String columnGroupsJson = (String) data.get("columnGroups");
+      String columnGroupsJson = (String) data.get(COLUMN_GROUGS);
       List<ColumnGroup> groups = columnGroupsJson != null
           ? gson.fromJson(columnGroupsJson, new TypeToken<List<ColumnGroup>>() {}.getType())
           : null;
