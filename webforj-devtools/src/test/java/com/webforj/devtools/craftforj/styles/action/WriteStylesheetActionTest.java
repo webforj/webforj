@@ -385,8 +385,8 @@ class WriteStylesheetActionTest {
   @Test
   @DisplayName("rejects a missing base version")
   void shouldRejectMissingBaseVersion() {
-    assertThrows(CraftforjActionException.class,
-        () -> action.handle(replaceParams("body {}\n", null)));
+    var params = replaceParams("body {}\n", null);
+    assertThrows(CraftforjActionException.class, () -> action.handle(params));
   }
 
   @Test
@@ -435,8 +435,8 @@ class WriteStylesheetActionTest {
   @Test
   @DisplayName("rejects a blank base version")
   void shouldRejectBlankBaseVersion() {
-    assertThrows(CraftforjActionException.class,
-        () -> action.handle(replaceParams("body {}\n", " ")));
+    var params = replaceParams("body {}\n", " ");
+    assertThrows(CraftforjActionException.class, () -> action.handle(params));
   }
 
   @Test

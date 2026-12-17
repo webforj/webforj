@@ -34,9 +34,10 @@ class DestroyComponentActionTest {
   @DisplayName("Should throw exception when componentId is missing")
   void shouldThrowWhenComponentIdMissing() {
     DestroyComponentAction action = new DestroyComponentAction(id -> Optional.empty());
+    var json = new JsonObject();
 
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(new JsonObject()));
+        assertThrows(CraftforjActionException.class, () -> action.handle(json));
     assertTrue(ex.getMessage().contains("Missing componentId"));
   }
 

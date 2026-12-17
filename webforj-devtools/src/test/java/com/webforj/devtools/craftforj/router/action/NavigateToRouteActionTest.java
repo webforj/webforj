@@ -16,8 +16,9 @@ class NavigateToRouteActionTest {
   void shouldThrowWhenNoPathOrComponentType() {
     NavigateToRouteAction action = new NavigateToRouteAction();
 
+    var json = new JsonObject();
     CraftforjActionException ex =
-        assertThrows(CraftforjActionException.class, () -> action.handle(new JsonObject()));
+        assertThrows(CraftforjActionException.class, () -> action.handle(json));
     assertTrue(ex.getMessage().contains("No router available"));
   }
 

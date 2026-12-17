@@ -60,10 +60,10 @@ class ResolveIconPoolActionTest {
   @DisplayName("rejects requests without pool or names")
   void shouldRejectMissingParams() {
     assertThrows(CraftforjActionException.class, () -> action.handle(null));
-    assertThrows(CraftforjActionException.class,
-        () -> action.handle(params("{\"pool\":\"tabler\"}")));
-    assertThrows(CraftforjActionException.class,
-        () -> action.handle(params("{\"names\":[\"bell\"]}")));
+    var missingNames = params("{\"pool\":\"tabler\"}");
+    assertThrows(CraftforjActionException.class, () -> action.handle(missingNames));
+    var missingPool = params("{\"names\":[\"bell\"]}");
+    assertThrows(CraftforjActionException.class, () -> action.handle(missingPool));
   }
 
   @Test

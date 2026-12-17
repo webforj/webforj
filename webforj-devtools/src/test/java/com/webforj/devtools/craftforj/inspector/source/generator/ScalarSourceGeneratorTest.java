@@ -133,8 +133,9 @@ class ScalarSourceGeneratorTest {
 
   @Test
   void shouldThrowForUnsupportedType() {
+    var object = new Object();
     assertThrows(SourceModificationException.class,
-        () -> ScalarSourceGenerator.toExpression(new Object()));
+        () -> ScalarSourceGenerator.toExpression(object));
   }
 
   @Test

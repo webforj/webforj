@@ -35,16 +35,14 @@ class SourceChangeTest {
 
   @Test
   void shouldThrowWhenMethodNameIsMissing() {
-    assertThrows(IllegalStateException.class, () -> {
-      SourceChange.builder().methodCall(null, new StringLiteralExpr("Hello")).build();
-    });
+    var builder = SourceChange.builder().methodCall(null, new StringLiteralExpr("Hello"));
+    assertThrows(IllegalStateException.class, builder::build);
   }
 
   @Test
   void shouldThrowWhenMethodNameIsBlank() {
-    assertThrows(IllegalStateException.class, () -> {
-      SourceChange.builder().methodCall("  ", new StringLiteralExpr("Hello")).build();
-    });
+    var builder = SourceChange.builder().methodCall("  ", new StringLiteralExpr("Hello"));
+    assertThrows(IllegalStateException.class, builder::build);
   }
 
   @Test

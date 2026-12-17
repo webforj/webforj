@@ -87,14 +87,14 @@ class KeyValueSourceGeneratorTest {
 
   @Test
   void shouldThrowForMissingKey() {
-    assertThrows(SourceModificationException.class,
-        () -> generator.generate(ctx("setStyle", Arrays.asList(null, "value"))));
+    var context = ctx("setStyle", Arrays.asList(null, "value"));
+    assertThrows(SourceModificationException.class, () -> generator.generate(context));
   }
 
   @Test
   void shouldThrowForNonListNonMapValue() {
-    assertThrows(SourceModificationException.class,
-        () -> generator.generate(ctx("setStyle", "not a list or map")));
+    var context = ctx("setStyle", "not a list or map");
+    assertThrows(SourceModificationException.class, () -> generator.generate(context));
   }
 
   @Test

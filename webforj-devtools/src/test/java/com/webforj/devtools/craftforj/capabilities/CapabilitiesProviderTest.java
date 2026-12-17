@@ -52,9 +52,9 @@ class CapabilitiesProviderTest {
     void shouldHandOutUnmodifiableListWhenUnlicensed() {
       CapabilitiesProvider provider =
           buildProvider(mock(App.class), false, List.of(createFake("alpha", true)));
+      var capabilities = provider.getCapabilities();
 
-      assertThrows(UnsupportedOperationException.class,
-          () -> provider.getCapabilities().add("alpha"));
+      assertThrows(UnsupportedOperationException.class, () -> capabilities.add("alpha"));
     }
 
     @Test
@@ -76,9 +76,9 @@ class CapabilitiesProviderTest {
     void shouldHandOutUnmodifiableListWhenLicensed() {
       CapabilitiesProvider provider =
           buildProvider(mock(App.class), true, List.of(createFake("alpha", true)));
+      var capabilities = provider.getCapabilities();
 
-      assertThrows(UnsupportedOperationException.class,
-          () -> provider.getCapabilities().add("beta"));
+      assertThrows(UnsupportedOperationException.class, () -> capabilities.add("beta"));
     }
 
     @Test
