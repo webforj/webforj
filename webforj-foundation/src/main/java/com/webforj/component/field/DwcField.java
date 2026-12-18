@@ -49,6 +49,7 @@ public abstract class DwcField<T extends DwcValidatableComponent<T, V> & HasRead
   private boolean autoFocus = false;
   private String label = "";
   private boolean required = false;
+  private boolean autoClientValidateOnLoadSet = false;
   private boolean spellcheck = false;
   private ValueChangeMode valueChangeMode = ValueChangeModeAware.ValueChangeMode.ON_MODIFY;
   private boolean registeredValueChangeModifiedListener = false;
@@ -177,6 +178,11 @@ public abstract class DwcField<T extends DwcValidatableComponent<T, V> & HasRead
    * that the field is required.
    * </p>
    *
+   * <p>
+   * A required field is also validated when it loads, unless
+   * {@link #setAutoClientValidateOnLoad(boolean)} was called on the field.
+   * </p>
+   *
    * @param required true if the field is required, false otherwise
    * @return the component itself
    */
@@ -185,7 +191,38 @@ public abstract class DwcField<T extends DwcValidatableComponent<T, V> & HasRead
     this.required = required;
     setUnrestrictedProperty("required", this.required);
 
+    if (!autoClientValidateOnLoadSet) {
+      setUnrestrictedProperty("autoValidateOnLoad", this.required);
+    }
+
     return getSelf();
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>
+   * A value set here takes precedence over the default that follows the required state of the
+   * field.
+   * </p>
+   */
+  @Override
+  public T setAutoClientValidateOnLoad(boolean autoValidateOnLoad) {
+    this.autoClientValidateOnLoadSet = true;
+
+    return super.setAutoClientValidateOnLoad(autoValidateOnLoad);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>
+   * Unless a value was set, a required field validates on load and any other field does not.
+   * </p>
+   */
+  @Override
+  public boolean isAutoClientValidateOnLoad() {
+    return autoClientValidateOnLoadSet ? super.isAutoClientValidateOnLoad() : this.required;
   }
 
   /**

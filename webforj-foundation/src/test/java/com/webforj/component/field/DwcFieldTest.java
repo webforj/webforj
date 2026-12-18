@@ -1,6 +1,8 @@
 package com.webforj.component.field;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -17,10 +19,15 @@ import com.webforj.data.concern.ValueChangeModeAware.ValueChangeMode;
 import com.webforj.data.event.ValueChangeEvent;
 import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -202,6 +209,63 @@ class DwcFieldTest {
       Component suffixComponent = mock(Component.class);
       component.setSuffixComponent(suffixComponent);
       assertEquals(suffixComponent, component.getSuffixComponent());
+    }
+  }
+
+  @Nested
+  class ValidationOnLoad {
+
+    @Test
+    void shouldNotSendAutoValidateOnLoadWhenNeverRequired() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+
+      assertFalse(component.isAutoClientValidateOnLoad());
+      assertNull(component.getProperty("autoValidateOnLoad"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldFollowRequiredWhenOptionIsNotSet(boolean required) throws BBjException {
+      component.setRequired(required);
+
+      assertEquals(required, component.isAutoClientValidateOnLoad());
+      verify(control, times(1)).setProperty("autoValidateOnLoad", required);
+    }
+
+    @Test
+    void shouldTurnOffWhenRequiredIsRemoved() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+
+      component.setRequired(true);
+      component.setRequired(false);
+
+      assertFalse(component.isAutoClientValidateOnLoad());
+      assertEquals(false, component.getProperty("autoValidateOnLoad"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("getExplicitOrders")
+    void shouldKeepExplicitOptionInEitherOrder(boolean explicit, boolean required,
+        boolean explicitFirst) throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+
+      if (explicitFirst) {
+        component.setAutoClientValidateOnLoad(explicit);
+        component.setRequired(required);
+      } else {
+        component.setRequired(required);
+        component.setAutoClientValidateOnLoad(explicit);
+      }
+
+      assertEquals(explicit, component.isAutoClientValidateOnLoad());
+      assertEquals(explicit, component.getProperty("autoValidateOnLoad"));
+    }
+
+    private static Stream<Arguments> getExplicitOrders() {
+      return Stream.of(Arguments.of(false, true, true), Arguments.of(false, true, false),
+          Arguments.of(true, false, true), Arguments.of(true, false, false),
+          Arguments.of(false, false, true), Arguments.of(false, false, false),
+          Arguments.of(true, true, true), Arguments.of(true, true, false));
     }
   }
 }
