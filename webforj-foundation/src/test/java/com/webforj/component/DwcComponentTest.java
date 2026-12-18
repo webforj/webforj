@@ -24,6 +24,11 @@ import static org.mockito.Mockito.when;
 import com.basis.bbj.proxies.sysgui.BBjEditBox;
 import com.basis.bbj.proxies.sysgui.BBjWindow;
 import com.basis.startup.type.BBjException;
+import com.google.gson.Gson;
+import com.google.gson.TypeAdapter;
+import com.google.gson.annotations.JsonAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 import com.typesafe.config.Config;
 import com.webforj.Environment;
 import com.webforj.component.event.MouseEnterEvent;
@@ -34,6 +39,7 @@ import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.exceptions.WebforjRestrictedAccessException;
 import com.webforj.exceptions.WebforjRuntimeException;
+import java.io.IOException;
 import java.util.List;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.DisplayName;
@@ -158,7 +164,7 @@ class DwcComponentTest {
       component.setExpanse(expanse);
       assertSame(component.getExpanse(), expanse);
 
-      verify(control, times(1)).setProperty("expanse", Expanse.NONE.equals(expanse) ? "" : expanse);
+      verify(control, times(1)).setProperty("expanse", jsonText(expanse));
       verify(control, times(0)).getProperty("expanse");
     }
 
@@ -184,7 +190,7 @@ class DwcComponentTest {
       component.setTheme(theme);
       assertSame(component.getTheme(), theme);
 
-      verify(control, times(1)).setProperty("theme", theme);
+      verify(control, times(1)).setProperty("theme", jsonText(theme));
       verify(control, times(0)).getProperty("theme");
     }
 
@@ -432,7 +438,7 @@ class DwcComponentTest {
       ReflectionUtils.unNullifyControl(component, control);
       component.onAttach();
 
-      verify(control, times(1)).setProperty("theme", Theme.DANGER);
+      verify(control, times(1)).setProperty("theme", "danger");
     }
 
     @Test
@@ -457,7 +463,71 @@ class DwcComponentTest {
 
       component.setTheme(Theme.DEFAULT);
 
-      verify(control, times(1)).setProperty("theme", Theme.DEFAULT);
+      verify(control, times(1)).setProperty("theme", "default");
+    }
+
+    @Test
+    void shouldPassAnEnumAsItsJsonText() throws BBjException {
+      component.setProperty("key", Expanse.MEDIUM);
+
+      verify(control, times(1)).setProperty("key", "m");
+      verify(control, times(0)).setProperty("key", Expanse.MEDIUM);
+    }
+
+    @Test
+    void shouldPassAnEnumSetBeforeAttachAsItsJsonText()
+        throws BBjException, IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.setProperty("key", Expanse.LARGE);
+      assertEquals("l", component.getProperty("key"));
+
+      ReflectionUtils.unNullifyControl(component, control);
+      component.onAttach();
+
+      verify(control, times(1)).setProperty("key", "l");
+    }
+
+    @Test
+    void shouldPassAnEnumWithoutSerializedNameAsItsName() throws BBjException {
+      component.setProperty("key", HasHighlightOnFocus.Behavior.FOCUS_OR_KEY);
+
+      verify(control, times(1)).setProperty("key", "FOCUS_OR_KEY");
+    }
+
+    @Test
+    void shouldPassOtherValuesAsTheyAre() throws BBjException {
+      List<String> list = List.of("a", "b");
+      Object object = new Object();
+
+      component.setProperty("text", "value");
+      component.setProperty("number", 10);
+      component.setProperty("flag", true);
+      component.setProperty("list", list);
+      component.setProperty("object", object);
+      component.setProperty("nothing", null);
+
+      verify(control, times(1)).setProperty("text", "value");
+      verify(control, times(1)).setProperty("number", 10);
+      verify(control, times(1)).setProperty("flag", true);
+      verify(control, times(1)).setProperty("list", list);
+      verify(control, times(1)).setProperty("object", object);
+      verify(control, times(1)).setProperty("nothing", null);
+    }
+
+    @Test
+    void shouldPassAnEnumThatIsNotWrittenAsTextAsItIs() throws BBjException {
+      component.setProperty("key", NumberedEnum.ONE);
+
+      verify(control, times(1)).setProperty("key", NumberedEnum.ONE);
+    }
+
+    @Test
+    void shouldPassAnEnumThatCannotBeWrittenAsJsonAsItIs() throws BBjException {
+      doThrow(BBjException.class).when(control).setProperty("key", BrokenEnum.ONE);
+
+      assertThrows(WebforjRuntimeException.class,
+          () -> component.setProperty("key", BrokenEnum.ONE));
+      verify(control, times(1)).setProperty("key", BrokenEnum.ONE);
     }
 
     @Test
@@ -1216,5 +1286,45 @@ class DwcComponentTest {
       verify(control, times(1)).setName("name");
     }
   }
-}
 
+  // an enum with its own JSON rule: it is written as the number 1 and not as a text
+  @JsonAdapter(NumberedEnumAdapter.class)
+  enum NumberedEnum {
+    ONE
+  }
+
+  static class NumberedEnumAdapter extends TypeAdapter<NumberedEnum> {
+    @Override
+    public void write(JsonWriter out, NumberedEnum value) throws IOException {
+      out.value(1);
+    }
+
+    @Override
+    public NumberedEnum read(JsonReader in) throws IOException {
+      in.nextInt();
+      return NumberedEnum.ONE;
+    }
+  }
+
+  // an enum whose own JSON rule fails
+  @JsonAdapter(BrokenEnumAdapter.class)
+  enum BrokenEnum {
+    ONE
+  }
+
+  static class BrokenEnumAdapter extends TypeAdapter<BrokenEnum> {
+    @Override
+    public void write(JsonWriter out, BrokenEnum value) throws IOException {
+      throw new IllegalStateException("cannot be written");
+    }
+
+    @Override
+    public BrokenEnum read(JsonReader in) throws IOException {
+      throw new IllegalStateException("cannot be read");
+    }
+  }
+
+  private static String jsonText(Enum<?> value) {
+    return new Gson().toJsonTree(value).getAsString();
+  }
+}
