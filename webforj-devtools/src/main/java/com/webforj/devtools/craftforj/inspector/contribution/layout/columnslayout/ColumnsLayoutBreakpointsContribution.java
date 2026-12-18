@@ -89,20 +89,18 @@ public class ColumnsLayoutBreakpointsContribution extends ConcernContribution<Co
 
     List<Breakpoint> breakpoints = new ArrayList<>();
     for (Object entry : list) {
-      if (!(entry instanceof Map<?, ?> map)) {
-        continue;
+      if (entry instanceof Map<?, ?> map) {
+        String name = stringValue(map.get(KEY_NAME));
+        String minWidth = stringValue(map.get(KEY_MIN_WIDTH));
+        int columns = intValue(map.get(KEY_COLUMNS));
+
+        if (minWidth == null || columns < 1) {
+          continue;
+        }
+
+        breakpoints.add(new Breakpoint(name == null || name.isBlank() ? minWidth : name.trim(),
+            minWidth, columns));
       }
-
-      String name = stringValue(map.get(KEY_NAME));
-      String minWidth = stringValue(map.get(KEY_MIN_WIDTH));
-      int columns = intValue(map.get(KEY_COLUMNS));
-
-      if (minWidth == null || columns < 1) {
-        continue;
-      }
-
-      breakpoints.add(new Breakpoint(name == null || name.isBlank() ? minWidth : name.trim(),
-          minWidth, columns));
     }
 
     return breakpoints;

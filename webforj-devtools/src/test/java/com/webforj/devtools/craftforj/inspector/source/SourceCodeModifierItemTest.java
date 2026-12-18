@@ -2,10 +2,12 @@ package com.webforj.devtools.craftforj.inspector.source;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +19,7 @@ import com.webforj.devtools.craftforj.inspector.contribution.layout.flexlayout.i
 import com.webforj.devtools.craftforj.inspector.model.FeatureProperty;
 import com.webforj.devtools.craftforj.inspector.source.model.ChangeRequest;
 import com.webforj.devtools.craftforj.inspector.source.model.ChangeResult;
+import com.webforj.devtools.craftforj.source.TargetResolver;
 import com.webforj.devtools.craftforj.source.model.SourceLocation;
 import com.webforj.devtools.craftforj.source.parser.SourceParserService;
 import com.webforj.devtools.craftforj.source.resolver.SourcePathRegistry;
@@ -26,11 +29,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 @DisplayName("SourceCodeModifier layout item changes")
@@ -499,5 +506,81 @@ class SourceCodeModifierItemTest {
     assertEquals(1, successful(results).size());
     String written = Files.readString(file);
     assertTrue(written.contains("self.setItemGrow(2.0, btn);"));
+  }
+
+  @Test
+  @DisplayName("a usage-targeted item change is written at the parent layout")
+  void shouldWriteUsageTargetedItemChangeAtParent() throws IOException {
+    Path file = write("UsageItemView.java", """
+        package com.example;
+        import com.webforj.component.layout.flexlayout.FlexLayout;
+        import com.webforj.component.button.Button;
+        public class View {
+          public void build() {
+            FlexLayout layout = new FlexLayout();
+            Button btn = new Button("Hi");
+            layout.add(btn);
+          }
+        }
+        """);
+    ChangeRequest change = itemChange(grow(2.0), file.toString(), 7, "btn", BUTTON, file.toString(),
+        6, "layout", FLEX);
+    change.setTarget(ChangeRequest.TARGET_USAGE);
+    change.setOriginalValue(1.0);
+
+    List<ChangeResult> results = modifier.apply(List.of(change));
+
+    assertNull(results.get(0).getError());
+    assertNull(results.get(0).getResolvedTarget());
+    assertEquals("""
+        package com.example;
+        import com.webforj.component.layout.flexlayout.FlexLayout;
+        import com.webforj.component.button.Button;
+        public class View {
+          public void build() {
+            FlexLayout layout = new FlexLayout();
+            Button btn = new Button("Hi");
+            layout.add(btn);
+            layout.setItemGrow(2.0, btn);
+          }
+        }
+        """, Files.readString(file));
+  }
+
+  @ParameterizedTest
+  @MethodSource("findUnresolvedParentSources")
+  @DisplayName("an item change whose parent layout source is not resolved is refused")
+  void shouldRefuseWhenParentSourceIsNotFound(SourceLocation parentSource) throws IOException {
+    String source = """
+        package com.example;
+        import com.webforj.component.layout.flexlayout.FlexLayout;
+        import com.webforj.component.button.Button;
+        public class View {
+          public void build() {
+            FlexLayout layout = new FlexLayout();
+            Button btn = new Button("Hi");
+            layout.add(btn);
+          }
+        }
+        """;
+    Path file = write("UnresolvedParentView.java", source);
+    ChangeRequest change = itemChange(grow(2.0), file.toString(), 7, "btn", BUTTON, file.toString(),
+        6, "layout", FLEX);
+
+    try (MockedConstruction<TargetResolver> resolvers =
+        mockConstruction(TargetResolver.class, (resolver,
+            context) -> when(resolver.resolveParent(any(), any())).thenReturn(parentSource))) {
+      List<ChangeResult> results =
+          new SourceCodeModifier(registry, new SourceParserService()).apply(List.of(change));
+
+      assertEquals("The source file for the parent layout was not found",
+          results.get(0).getError());
+    }
+
+    assertEquals(source, Files.readString(file));
+  }
+
+  private static Stream<SourceLocation> findUnresolvedParentSources() {
+    return Stream.of(null, new SourceLocation(null, 6, null, "layout", FLEX));
   }
 }

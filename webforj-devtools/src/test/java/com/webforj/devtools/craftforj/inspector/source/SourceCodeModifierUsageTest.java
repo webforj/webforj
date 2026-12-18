@@ -28,11 +28,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 
 @DisplayName("SourceCodeModifier usage-site targeting")
@@ -423,5 +426,58 @@ class SourceCodeModifierUsageTest {
     assertTrue(results.get(0).isSuccess());
     assertTrue(Files.readString(exploreFile).contains("setText(\"New label\")"));
     assertEquals(DASHBOARD_SOURCE, Files.readString(dashboardFile));
+  }
+
+  @Test
+  @DisplayName("apply skips a caller frame in the creation file and rewrites the next caller")
+  void shouldSkipSameFileCallerAndApplyAtNextCaller() throws IOException {
+    sourceRegistryMock.when(() -> ComponentSourceRegistry.getSourceChain(component))
+        .thenReturn(List.of(new SourcePoint(EXPLORE_CLASS, "Explore.java", 6),
+            new SourcePoint(EXPLORE_CLASS, "Explore.java", 8),
+            new SourcePoint(DASHBOARD_CLASS, "DashboardView.java", 5)));
+
+    List<ChangeResult> results = modifier.apply(List.of(usageChange("Create widget", "New label")));
+
+    assertEquals(ChangeRequest.TARGET_USAGE, results.get(0).getResolvedTarget());
+    assertEquals(dashboardFile.toString(), results.get(0).getSource().getFile());
+    assertEquals("""
+        package com.example;
+
+        public class DashboardView {
+          public DashboardView() {
+            add(new Explore("Your dashboard is empty", "layout-dashboard", "New label"));
+          }
+        }
+        """, Files.readString(dashboardFile));
+    assertEquals(EXPLORE_SOURCE, Files.readString(exploreFile));
+  }
+
+  @ParameterizedTest
+  @MethodSource("findChainsWithoutUsageCaller")
+  @DisplayName("a chain without a resolvable caller in another file has no usage site")
+  void shouldResolveDefinitionWhenChainHasNoUsageCaller(List<SourcePoint> chain)
+      throws IOException {
+    sourceRegistryMock.when(() -> ComponentSourceRegistry.getSourceChain(component))
+        .thenReturn(chain);
+
+    List<ChangeResult> preview =
+        modifier.preview(List.of(usageChange("Create widget", "New label")));
+    List<ChangeResult> applied = modifier.apply(List.of(usageChange("Create widget", "New label")));
+
+    assertEquals(ChangeRequest.TARGET_DEFINITION, preview.get(0).getResolvedTarget());
+    assertEquals(exploreFile.toString(), preview.get(0).getSource().getFile());
+    assertEquals("The property cannot be changed at the usage site. Preview again to refresh the "
+        + "target.", applied.get(0).getError());
+    assertEquals(EXPLORE_SOURCE, Files.readString(exploreFile));
+    assertEquals(DASHBOARD_SOURCE, Files.readString(dashboardFile));
+  }
+
+  private static Stream<List<SourcePoint>> findChainsWithoutUsageCaller() {
+    return Stream.of(
+        List.of(new SourcePoint(EXPLORE_CLASS, "Explore.java", 6),
+            new SourcePoint("com.vendor.Library", "Library.java", 12),
+            new SourcePoint(DASHBOARD_CLASS, "DashboardView.java", 5)),
+        List.of(new SourcePoint(EXPLORE_CLASS, "Explore.java", 6),
+            new SourcePoint(EXPLORE_CLASS, "Explore.java", 8)));
   }
 }
