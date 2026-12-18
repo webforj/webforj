@@ -25,14 +25,15 @@ import com.webforj.dispatcher.ListenerRegistration;
  */
 public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
     extends DwcComponent<T> implements HasFocus<T>, HasEnablement<T> {
-  private final DwcFocusableMixin<T> focusMixin = new DwcFocusableMixin<>(this);
+  // created on first use: most components never change their focus or enabled state
+  private DwcFocusableMixin<T> focusMixin = null;
 
   /**
    * {@inheritDoc}
    */
   @Override
   public T setEnabled(boolean enabled) {
-    return focusMixin.setEnabled(enabled);
+    return getFocusMixin().setEnabled(enabled);
   }
 
   /**
@@ -40,7 +41,12 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    */
   @Override
   public boolean isEnabled() {
-    return focusMixin.isEnabled();
+    // a component which is not created yet and never had its state changed is enabled
+    if (focusMixin == null && getControl() == null) {
+      return true;
+    }
+
+    return getFocusMixin().isEnabled();
   }
 
   /**
@@ -48,7 +54,7 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    */
   @Override
   public T setFocusable(boolean focusable) {
-    return focusMixin.setFocusable(focusable);
+    return getFocusMixin().setFocusable(focusable);
   }
 
   /**
@@ -56,7 +62,7 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    */
   @Override
   public boolean isFocusable() {
-    return focusMixin.isFocusable();
+    return focusMixin == null || focusMixin.isFocusable();
   }
 
   /**
@@ -64,7 +70,7 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    */
   @Override
   public T focus() {
-    return focusMixin.focus();
+    return getFocusMixin().focus();
   }
 
   /**
@@ -72,7 +78,7 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    */
   @Override
   public ListenerRegistration<FocusEvent> addFocusListener(EventListener<FocusEvent> listener) {
-    return focusMixin.addFocusListener(listener);
+    return getFocusMixin().addFocusListener(listener);
   }
 
   /**
@@ -80,7 +86,7 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    */
   @Override
   public ListenerRegistration<BlurEvent> addBlurListener(EventListener<BlurEvent> listener) {
-    return focusMixin.addBlurListener(listener);
+    return getFocusMixin().addBlurListener(listener);
   }
 
   /**
@@ -91,7 +97,7 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
    * @return true if the component has focus, false if not.
    */
   protected boolean componentHasFocus() {
-    return focusMixin.hasFocus();
+    return getFocusMixin().hasFocus();
   }
 
   /**
@@ -100,7 +106,9 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
   @Override
   protected void attachControlCallbacks() {
     super.attachControlCallbacks();
-    focusMixin.attachControlCallbacks();
+    if (focusMixin != null) {
+      focusMixin.attachControlCallbacks();
+    }
   }
 
   /**
@@ -109,6 +117,16 @@ public abstract class DwcFocusableComponent<T extends DwcFocusableComponent<T>>
   @Override
   protected void onAttach() {
     super.onAttach();
-    focusMixin.onAttach();
+    if (focusMixin != null) {
+      focusMixin.onAttach();
+    }
+  }
+
+  private DwcFocusableMixin<T> getFocusMixin() {
+    if (focusMixin == null) {
+      focusMixin = new DwcFocusableMixin<>(this);
+    }
+
+    return focusMixin;
   }
 }
