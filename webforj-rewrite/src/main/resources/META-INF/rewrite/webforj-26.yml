@@ -286,3 +286,42 @@ recipeList:
   - com.webforj.rewrite.v26.UpgradeWebforj_26_01
   - com.webforj.rewrite.v26.MigrateToBBjShip
 
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.webforj.rewrite.v26.UpgradeWebforjDialog
+displayName: Upgrade webforJ Dialog APIs to 26.10
+description: Upgrades deprecated webforJ Dialog APIs to version 26.10.
+tags:
+  - webforj
+recipeList:
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.webforj.component.dialog.Dialog setCloseable(boolean)
+      newMethodName: setClosable
+      matchOverrides: true
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: com.webforj.component.dialog.Dialog isCloseable()
+      newMethodName: isClosable
+      matchOverrides: true
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.webforj.rewrite.v26.UpgradeWebforj_26_10
+displayName: Upgrade to webforJ 26.10
+description: Upgrades webforJ projects to version 26.10.
+tags:
+  - webforj
+recipeList:
+  - com.webforj.rewrite.v26.UpgradeWebforj_26_03
+  - com.webforj.rewrite.v26.UpgradeWebforjDialog
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.webforj.rewrite.v26.UpgradeWebforjSpring_26_10
+displayName: Upgrade to webforJ Spring 26.10
+description: Upgrades webforJ Spring Boot projects to version 26.10.
+tags:
+  - webforj
+  - spring
+recipeList:
+  - com.webforj.rewrite.v26.UpgradeWebforjSpring_26_01
+  - com.webforj.rewrite.v26.UpgradeWebforjDialog

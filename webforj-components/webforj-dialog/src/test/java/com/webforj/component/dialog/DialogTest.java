@@ -93,6 +93,32 @@ class DialogTest {
       component.setCancelOnEscKey(false);
       assertFalse(component.isCloseable());
     }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldSetBothCancelOptionsWhenClosableIsSet(boolean closable) {
+      Dialog spy = spy(component);
+      spy.setClosable(closable);
+
+      verify(spy, times(1)).setCancelOnOutsideClick(closable);
+      verify(spy, times(1)).setCancelOnEscKey(closable);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldReportTheClosableThatWasSet(boolean closable) {
+      component.setClosable(closable);
+
+      assertEquals(closable, component.isClosable());
+    }
+
+    @Test
+    void shouldReportNotClosableWhenOnlyOneCancelOptionIsSet() {
+      component.setCancelOnOutsideClick(true);
+      component.setCancelOnEscKey(false);
+
+      assertFalse(component.isClosable());
+    }
   }
 
   @Nested
