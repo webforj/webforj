@@ -34,8 +34,9 @@ import java.util.UUID;
 public abstract class Component {
   // created on first use: most components never get user data or a pending attach result. A
   // component inside a container gets one lifecycle observer from the container's registry, so
-  // its list starts with room for one
+  // the first observer is kept as it is and the list is created only for the ones after it
   private Map<Object, Object> userData = null;
+  private ComponentLifecycleObserver firstLifecycleObserver = null;
   private List<ComponentLifecycleObserver> lifecycleObservers = null;
   private String uuid = "";
   private String name = "";
@@ -220,11 +221,7 @@ public abstract class Component {
       LocaleObserverRegistry.getCurrent().unregister(observer);
     }
 
-    if (lifecycleObservers != null) {
-      for (ComponentLifecycleObserver observer : lifecycleObservers) {
-        observer.onComponentLifecycleEvent(this, LifecycleEvent.DESTROY);
-      }
-    }
+    notifyLifecycleObservers(LifecycleEvent.DESTROY);
 
     fireGlobalLifecycleEvent(LifecycleEvent.DESTROY);
   }
@@ -297,6 +294,11 @@ public abstract class Component {
    * @param observer The listener to add
    */
   public void addLifecycleObserver(ComponentLifecycleObserver observer) {
+    if (firstLifecycleObserver == null && lifecycleObservers == null) {
+      firstLifecycleObserver = observer;
+      return;
+    }
+
     if (lifecycleObservers == null) {
       lifecycleObservers = new ArrayList<>(1);
     }
@@ -310,7 +312,9 @@ public abstract class Component {
    * @param observer The listener to remove
    */
   public void removeLifecycleObserver(ComponentLifecycleObserver observer) {
-    if (lifecycleObservers != null) {
+    if (firstLifecycleObserver != null && firstLifecycleObserver.equals(observer)) {
+      firstLifecycleObserver = null;
+    } else if (lifecycleObservers != null) {
       lifecycleObservers.remove(observer);
     }
   }
@@ -417,11 +421,7 @@ public abstract class Component {
     }
 
     fireGlobalLifecycleEvent(LifecycleEvent.CREATE);
-    if (lifecycleObservers != null) {
-      for (ComponentLifecycleObserver observer : lifecycleObservers) {
-        observer.onComponentLifecycleEvent(this, LifecycleEvent.CREATE);
-      }
-    }
+    notifyLifecycleObservers(LifecycleEvent.CREATE);
 
     this.attached = true;
     this.onAttach();
@@ -444,6 +444,29 @@ public abstract class Component {
     throw new IllegalStateException(getClass().getSimpleName()
         + " delivers no events to listeners. Fire the event on the component its listeners are "
         + "registered on.");
+  }
+
+  /**
+   * Checks whether the given id is the id of this component, without generating an id for a
+   * component which does not have one yet.
+   *
+   * @param id the id to check
+   * @return true if the component has the given id, false otherwise
+   */
+  boolean hasComponentId(String id) {
+    return !uuid.isEmpty() && uuid.equals(id);
+  }
+
+  private void notifyLifecycleObservers(LifecycleEvent event) {
+    if (firstLifecycleObserver != null) {
+      firstLifecycleObserver.onComponentLifecycleEvent(this, event);
+    }
+
+    if (lifecycleObservers != null) {
+      for (ComponentLifecycleObserver observer : lifecycleObservers) {
+        observer.onComponentLifecycleEvent(this, event);
+      }
+    }
   }
 
   /**

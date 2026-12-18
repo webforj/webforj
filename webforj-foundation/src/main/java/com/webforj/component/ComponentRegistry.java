@@ -5,10 +5,9 @@ import com.webforj.component.ComponentLifecycleObserver.LifecycleEvent;
 import com.webforj.concern.HasComponents;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -18,23 +17,16 @@ import java.util.function.Consumer;
  * @since 23.06
  */
 public final class ComponentRegistry implements HasComponents {
-  private final Map<String, Component> components = new LinkedHashMap<>();
+  // the children themselves are the keys: asking a child for its id would generate one for every
+  // component added to a container
+  private final Set<Component> components = new LinkedHashSet<>();
   private final Component parent;
   private final Consumer<Component> addConsumer;
   private final boolean allowMultipleAttach;
   private final ComponentLifecycleObserver observer =
       (Component component, LifecycleEvent event) -> {
         if (event == LifecycleEvent.DESTROY) {
-          // The id of a destroyed component is no longer available, so the entry is found by
-          // identity. Children are usually destroyed in insertion order, the match is then the
-          // first entry.
-          Iterator<Component> iterator = components.values().iterator();
-          while (iterator.hasNext()) {
-            if (iterator.next() == component) {
-              iterator.remove();
-              break;
-            }
-          }
+          components.remove(component);
         }
 
         if (event == LifecycleEvent.CREATE) {
@@ -88,7 +80,7 @@ public final class ComponentRegistry implements HasComponents {
       }
 
       // adding a component with the same id should throw an exception
-      if (this.components.containsKey(current.getComponentId())) {
+      if (this.components.contains(current)) {
         throw new IllegalArgumentException("Component with id '" + name + "' already exists");
       }
 
@@ -104,7 +96,7 @@ public final class ComponentRegistry implements HasComponents {
       // set the owner component
       current.setOwner(parent);
 
-      this.components.put(current.getComponentId(), current);
+      this.components.add(current);
       if (parent.isAttached()) {
         addConsumer.accept(current);
       }
@@ -125,8 +117,7 @@ public final class ComponentRegistry implements HasComponents {
         throw new NullPointerException("Cannot remove a null component");
       }
 
-      if (this.components.containsKey(c.getComponentId())) {
-        this.components.remove(c.getComponentId());
+      if (this.components.remove(c)) {
         c.setOwner(null);
         c.destroy();
       }
@@ -147,7 +138,7 @@ public final class ComponentRegistry implements HasComponents {
    */
   @Override
   public List<Component> getComponents() {
-    return Collections.unmodifiableList(new ArrayList<>(components.values()));
+    return Collections.unmodifiableList(new ArrayList<>(components));
   }
 
   /**
@@ -155,7 +146,17 @@ public final class ComponentRegistry implements HasComponents {
    */
   @Override
   public Component getComponent(String id) {
-    return components.get(id);
+    if (id == null) {
+      return null;
+    }
+
+    for (Component component : components) {
+      if (component.hasComponentId(id)) {
+        return component;
+      }
+    }
+
+    return null;
   }
 }
 
