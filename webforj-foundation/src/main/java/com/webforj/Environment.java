@@ -82,7 +82,7 @@ public final class Environment {
    */
   public static void init(BBjAPI api, int debug) throws BBjException {
     Environment env = new Environment(api, debug > 0);
-    Long currentThreadId = Thread.currentThread().getId();
+    Long currentThreadId = Thread.currentThread().threadId();
     Environment.instanceMap.put(currentThreadId, env);
 
     // Store in inheritable thread local so child threads can access it
@@ -99,7 +99,7 @@ public final class Environment {
    * Cleans up the environment for the current thread.
    */
   public static void cleanup() {
-    Long currentThreadId = Thread.currentThread().getId();
+    Long currentThreadId = Thread.currentThread().threadId();
     Environment env = Environment.instanceMap.remove(currentThreadId);
     if (env != null) {
       // Unregister the runLater callback
@@ -118,7 +118,7 @@ public final class Environment {
    * @return the environment for the current thread.
    */
   public static Environment getCurrent() {
-    return Environment.instanceMap.get(Thread.currentThread().getId());
+    return Environment.instanceMap.get(Thread.currentThread().threadId());
   }
 
   /**
