@@ -61,13 +61,13 @@ class AbstractDwcEventSinkTest {
   class CallbackId {
     @Test
     void shouldShareTheIdBetweenSinksWithOneCallback() {
-      EventSinkMock other = new EventSinkMock(new DwcComponentMock(), new EventDispatcher(), 0);
-
       String id = sink.setCallback();
 
       assertNotNull(id);
       assertFalse(id.isEmpty());
       assertSame(id, sink.setCallback());
+
+      EventSinkMock other = new EventSinkMock(new DwcComponentMock(), new EventDispatcher(), 0);
       assertSame(id, other.setCallback());
     }
 

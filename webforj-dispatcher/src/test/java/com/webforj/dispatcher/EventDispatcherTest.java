@@ -244,7 +244,7 @@ class EventDispatcherTest {
   }
 
   @Test
-  void shouldKeepAListenerThatIsAddedTwice() {
+  void shouldKeepListenerThatIsAddedTwice() {
     List<String> calls = new ArrayList<>();
     EventListener<ClickEvent> listener = e -> calls.add("call");
     dispatcher.addListener(ClickEvent.class, listener);
@@ -258,7 +258,7 @@ class EventDispatcherTest {
   }
 
   @Test
-  void shouldLetAListenerRemoveItselfWhileItIsCalled() {
+  void shouldLetListenerRemoveItselfWhileItIsCalled() {
     List<String> calls = new ArrayList<>();
     List<ListenerRegistration<ClickEvent>> registration = new ArrayList<>();
     registration.add(dispatcher.addListener(ClickEvent.class, (ClickEvent e) -> {
@@ -274,7 +274,7 @@ class EventDispatcherTest {
   }
 
   @Test
-  void shouldNotCallAListenerAddedByTheOnlyListenerInTheSameDispatch() {
+  void shouldNotCallListenerAddedByTheOnlyListenerInTheSameDispatch() {
     List<String> calls = new ArrayList<>();
     dispatcher.addListener(ClickEvent.class, (ClickEvent e) -> {
       calls.add("first");
@@ -288,7 +288,7 @@ class EventDispatcherTest {
   }
 
   @Test
-  void shouldCallAListenerAddedByAnEarlierListenerInTheSameDispatch() {
+  void shouldCallListenerAddedByAnEarlierListenerInTheSameDispatch() {
     List<String> calls = new ArrayList<>();
     dispatcher.addListener(ClickEvent.class, (ClickEvent e) -> {
       calls.add("first");
@@ -302,12 +302,12 @@ class EventDispatcherTest {
   }
 
   @ParameterizedTest
-  @MethodSource("callsWithANullEventClass")
-  void shouldRejectANullEventClass(Consumer<EventDispatcher> call) {
+  @MethodSource("callsWithNullEventClass")
+  void shouldRejectNullEventClass(Consumer<EventDispatcher> call) {
     assertThrows(NullPointerException.class, () -> call.accept(dispatcher));
   }
 
-  private static Stream<Consumer<EventDispatcher>> callsWithANullEventClass() {
+  private static Stream<Consumer<EventDispatcher>> callsWithNullEventClass() {
     EventListener<EventObject> listener = e -> {
     };
 
@@ -357,7 +357,7 @@ class EventDispatcherTest {
   }
 
   @Test
-  void shouldRemoveAListenerThatIsEqualToTheGivenOne() {
+  void shouldRemoveListenerThatIsEqualToTheGivenOne() {
     EqualListener first = new EqualListener();
     dispatcher.addListener(ClickEvent.class, first);
 
@@ -385,7 +385,7 @@ class EventDispatcherTest {
   }
 
   @Test
-  void shouldRejectANullListener() {
+  void shouldRejectNullListener() {
     assertThrows(NullPointerException.class, () -> dispatcher.addListener(ClickEvent.class, null));
     assertEquals(0, dispatcher.getCount(ClickEvent.class));
     assertFalse(dispatcher.hasListener(ClickEvent.class, null));

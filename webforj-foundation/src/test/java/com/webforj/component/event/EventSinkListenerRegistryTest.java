@@ -218,7 +218,7 @@ class EventSinkListenerRegistryTest {
   }
 
   @Test
-  void shouldKeepTheCallbackIdsOfASinkWithMultipleCallbacksWhenTheComponentIsDestroyed() {
+  void shouldKeepTheCallbackIdsOfSinkWithMultipleCallbacksWhenTheComponentIsDestroyed() {
     DwcComponentMock component = new DwcComponentMock();
     EventSinkMock multipleSink = spy(new EventSinkMock(component, dispatcher, 0));
     when(multipleSink.isConnected()).thenReturn(true);
