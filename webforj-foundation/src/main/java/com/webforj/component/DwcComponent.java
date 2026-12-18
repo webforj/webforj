@@ -74,9 +74,10 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
   private static final Logger logger = System.getLogger(DwcComponent.class.getName());
   private static final String PREFIX_SLOT = "prefix";
   private static final String SUFFIX_SLOT = "suffix";
-  private final SlotAssigner slotAssigner = new SlotAssigner(this);
   // everything below is created on first use: most components use only a few of them, so a page
   // with many components would otherwise keep a set of empty collections and helpers for each one
+  private SlotAssigner slotAssigner = null;
+  private boolean slotsAttached = false;
   private Set<String> classNames = null;
   private Set<String> removedClassNames = null;
   private List<String> removedStyles = null;
@@ -1338,6 +1339,18 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
    * @return the slot assigner for the component.
    */
   protected SlotAssigner getSlotAssigner() {
+    if (slotAssigner == null) {
+      slotAssigner = new SlotAssigner(this);
+      // A slot assigner collects the assignments made before the component is attached, and
+      // applies them when attach() is called on it. After that it applies every new assignment
+      // immediately. onAttach() makes that call, but only for an assigner which exists at that
+      // time. One created later would wait for a call which never comes, and its components
+      // would never show up in their slots, so it is switched to "attached" right away.
+      if (slotsAttached) {
+        slotAssigner.attach();
+      }
+    }
+
     return slotAssigner;
   }
 
@@ -1360,7 +1373,9 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
       classNames = null;
       removedClassNames = null;
       removedStyles = null;
-      slotAssigner.getSlotRegistry().dispose();
+      if (slotAssigner != null) {
+        slotAssigner.getSlotRegistry().dispose();
+      }
 
       if (dispatcher != null) {
         dispatcher.removeAllListeners();
@@ -1472,7 +1487,10 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
       setComponentHorizontalAlignment(horizontalAlignment);
     }
 
-    getSlotAssigner().attach();
+    slotsAttached = true;
+    if (slotAssigner != null) {
+      slotAssigner.attach();
+    }
 
     if (control != null) {
       caughtUp = true;
