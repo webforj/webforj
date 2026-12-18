@@ -1154,7 +1154,7 @@ public final class Tree extends DwcFocusableComponent<Tree>
   @Override
   public List<String> getRestrictedProperties() {
     List<String> properties = super.getRestrictedProperties();
-    properties.addAll(Arrays.asList("allowDeselectionByClick", "connect", "contiguousSelection",
+    properties.addAll(Arrays.asList("allowDeselectionByClick", PROP_CONNECT, "contiguousSelection",
         "disabled", "editable", "expanse", "iconCollapsed", "iconExpanded", "iconLeaf",
         "iconLeafSelected", "label", "multiSelection", "multiSelectionByClick", "nodata",
         "noGroupIcons", "noLeafIcons", "readonly", "searchCaseSensitive", "searchInput",

@@ -33,7 +33,9 @@ class IconBadgeOptionsTest {
 
   @Test
   void shouldRejectNonPositiveSize() {
-    assertThrows(IllegalArgumentException.class, () -> new IconBadgeOptions().setSize(0));
-    assertThrows(IllegalArgumentException.class, () -> new IconBadgeOptions().setSize(-1));
+    var options = new IconBadgeOptions();
+
+    assertThrows(IllegalArgumentException.class, () -> options.setSize(0));
+    assertThrows(IllegalArgumentException.class, () -> options.setSize(-1));
   }
 }

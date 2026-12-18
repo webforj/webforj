@@ -263,12 +263,11 @@ public class RouteRenderer {
   protected void processRemovals(Set<Class<? extends Component>> componentsToRemove,
       Consumer<Boolean> onComplete) {
     List<Class<? extends Component>> componentList = new ArrayList<>(componentsToRemove);
-    // reverse the list to remove the leaf nodes first
-    Collections.reverse(componentList);
     WorkflowExecutor<Boolean> executor = new WorkflowExecutor<>();
     AtomicBoolean removalFailed = new AtomicBoolean(false);
 
-    for (Class<? extends Component> componentClass : componentList) {
+    // reverse the list to remove the leaf nodes first
+    for (Class<? extends Component> componentClass : componentList.reversed()) {
       executor.addTask((ctx, cb) -> {
         if (removalFailed.get()) {
           cb.accept(false); // Skip remaining removals if any have failed

@@ -200,7 +200,7 @@ class PageTest {
       Map<String, String> placeholders = Map.of("MyPlaceholder", "MyPlaceholder Value");
 
       page.setTitle("title", format, placeholders);
-      verify(webManager).setTitle(eq("title"), eq(format), eq(placeholders));
+      verify(webManager).setTitle("title", format, placeholders);
     }
 
     @Test

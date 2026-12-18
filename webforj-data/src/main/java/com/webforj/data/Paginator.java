@@ -356,7 +356,7 @@ public class Paginator {
 
     // Calculate start and end indices of items on the current page
     startIndex = Math.max((currentPage - 1) * pageSize, 0);
-    endIndex = Math.max(Math.min(startIndex + pageSize - 1, totalItems - 1), 0);
+    endIndex = totalItems > 0 ? Math.clamp(startIndex + pageSize - 1L, 0, totalItems - 1) : 0;
 
     // Initialize pages array for pagination navigation
     pages = new int[endPage - startPage + 1];

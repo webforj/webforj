@@ -2,7 +2,6 @@ package com.webforj.annotation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -110,8 +109,8 @@ class AnnotationProcessorTest {
     verify(page).setMeta("theme-color", "#000000");
     verify(page).setMeta("background-color", "#000000");
     verify(page).setMeta("viewport", "custom-viewport");
-    verify(page).addLink(eq("http://localhost/static/icon.png"), eq(true),
-        eq(Map.of("rel", "shortcut icon", "type", "image/png")));
+    verify(page).addLink("http://localhost/static/icon.png", true,
+        Map.of("rel", "shortcut icon", "type", "image/png"));
   }
 
   @Test
