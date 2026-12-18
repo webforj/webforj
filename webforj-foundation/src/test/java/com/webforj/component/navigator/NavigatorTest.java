@@ -331,7 +331,7 @@ class NavigatorTest {
 
       attach(navigator);
 
-      verify(control).setProperty("layout", Navigator.Layout.PAGES);
+      verify(control).setProperty("layout", "numbered");
       verify(control).setProperty("totalItems", 100);
       verify(control).setProperty("size", 20);
     }

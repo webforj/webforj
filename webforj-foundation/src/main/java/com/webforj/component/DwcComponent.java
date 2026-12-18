@@ -7,6 +7,7 @@ import com.basis.bbj.proxies.sysgui.TextAlignable;
 import com.basis.bbj.proxies.sysgui.TextControl;
 import com.basis.startup.type.BBjException;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.webforj.component.event.ComponentEventSinkRegistry;
 import com.webforj.component.event.MouseEnterEvent;
 import com.webforj.component.event.MouseExitEvent;
@@ -74,6 +75,7 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
   private static final Logger logger = System.getLogger(DwcComponent.class.getName());
   private static final String PREFIX_SLOT = "prefix";
   private static final String SUFFIX_SLOT = "suffix";
+  private static final Gson CONTROL_VALUE_GSON = new Gson();
   // everything below is created on first use: most components use only a few of them, so a page
   // with many components would otherwise keep a set of empty collections and helpers for each one
   private SlotAssigner slotAssigner = null;
@@ -1026,7 +1028,7 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
   protected T setUnrestrictedProperty(String property, Object value) {
     if (control != null) {
       try {
-        control.setProperty(property, value);
+        control.setProperty(property, toControlValue(value));
       } catch (BBjException e) {
         throw new WebforjRuntimeException(e);
       }
@@ -1514,6 +1516,36 @@ public abstract class DwcComponent<T extends DwcComponent<T>> extends Component
     T self = (T) this;
 
     return self;
+  }
+
+  /**
+   * Converts a property value to the value that is passed to the control.
+   *
+   * <p>
+   * An enum is passed as the text it is written as in JSON, for example {@code "m"} for
+   * {@code Expanse.MEDIUM}. The browser gets the same value in both cases. The difference is on the
+   * server: for a property value whose type is not a standard Java type, the control keeps a small
+   * map of its own for every component, about 160 bytes each. With the text it does not, and a
+   * default {@code Button} or field sets at least one enum property, its expanse.
+   * </p>
+   *
+   * @param value the property value
+   * @return the value to pass to the control
+   */
+  private static Object toControlValue(Object value) {
+    if (value instanceof Enum<?>) {
+      try {
+        JsonElement json = CONTROL_VALUE_GSON.toJsonTree(value);
+        if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()) {
+          return json.getAsString();
+        }
+      } catch (RuntimeException e) {
+        // the enum cannot be written as JSON: pass it as it is, so the control reports the error
+        return value;
+      }
+    }
+
+    return value;
   }
 
   private boolean isPropertyClientDefault(String property, Object value) {

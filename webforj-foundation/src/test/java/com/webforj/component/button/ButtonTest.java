@@ -16,7 +16,6 @@ import com.basis.bbj.proxies.sysgui.BBjButton;
 import com.basis.bbj.proxies.sysgui.BBjWindow;
 import com.basis.startup.type.BBjException;
 import com.webforj.bridge.WindowAccessor;
-import com.webforj.component.Expanse;
 import com.webforj.component.button.event.ButtonClickEvent;
 import com.webforj.component.window.Window;
 import org.junit.jupiter.api.Nested;
@@ -116,14 +115,14 @@ class ButtonTest {
       BBjButton control = createAndAttach(new Button("Click Me"));
 
       verify(control, never()).setProperty(eq("theme"), any());
-      verify(control).setProperty("expanse", Expanse.MEDIUM);
+      verify(control).setProperty("expanse", "m");
     }
 
     @Test
     void shouldSendThemeOtherThanTheDefaultOnAttach() throws BBjException, IllegalAccessException {
       BBjButton control = createAndAttach(new Button("Click Me", ButtonTheme.PRIMARY));
 
-      verify(control).setProperty("theme", ButtonTheme.PRIMARY);
+      verify(control).setProperty("theme", "primary");
     }
 
     @Test
@@ -144,7 +143,7 @@ class ButtonTest {
 
       button.setTheme(ButtonTheme.DEFAULT);
 
-      verify(control).setProperty("theme", ButtonTheme.DEFAULT);
+      verify(control).setProperty("theme", "default");
     }
 
     @Test
