@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -155,6 +156,51 @@ class ComponentTest {
     component.destroy();
 
     assertEquals(List.of(LifecycleEvent.CREATE, LifecycleEvent.DESTROY), events);
+  }
+
+  @Test
+  @DisplayName("lifecycle observers are notified in the order they were added")
+  void shouldNotifyLifecycleObserversInOrder() {
+    List<String> calls = new ArrayList<>();
+    ComponentLifecycleObserver first = (c, event) -> calls.add("first");
+    ComponentLifecycleObserver second = (c, event) -> calls.add("second");
+    ComponentLifecycleObserver third = (c, event) -> calls.add("third");
+    component.addLifecycleObserver(first);
+    component.addLifecycleObserver(second);
+    component.addLifecycleObserver(third);
+
+    component.create(mock(Window.class));
+
+    assertEquals(List.of("first", "second", "third"), calls);
+  }
+
+  @Test
+  @DisplayName("removing the first lifecycle observer keeps the others in order")
+  void shouldKeepOrderAfterRemovingFirstLifecycleObserver() {
+    List<String> calls = new ArrayList<>();
+    ComponentLifecycleObserver first = (c, event) -> calls.add("first");
+    ComponentLifecycleObserver second = (c, event) -> calls.add("second");
+    ComponentLifecycleObserver third = (c, event) -> calls.add("third");
+    component.addLifecycleObserver(first);
+    component.addLifecycleObserver(second);
+    component.removeLifecycleObserver(first);
+    component.addLifecycleObserver(third);
+
+    component.create(mock(Window.class));
+
+    assertEquals(List.of("second", "third"), calls);
+  }
+
+  @Test
+  @DisplayName("a single lifecycle observer can be removed")
+  void shouldRemoveSingleLifecycleObserver() {
+    ComponentLifecycleObserver observer = mock(ComponentLifecycleObserver.class);
+    component.addLifecycleObserver(observer);
+    component.removeLifecycleObserver(observer);
+
+    component.create(mock(Window.class));
+
+    verify(observer, never()).onComponentLifecycleEvent(component, LifecycleEvent.CREATE);
   }
 
   @Test

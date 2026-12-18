@@ -3,9 +3,11 @@ package com.webforj.component;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -169,9 +171,50 @@ class ComponentRegistryTest {
   @Test
   @DisplayName("getComponent should return the correct component by ID")
   void getComponentShouldReturnCorrectComponent() {
+    Component first = new ComponentMock();
+    Component second = new ComponentMock();
+    registry.add(first, second);
+
+    assertSame(second, registry.getComponent(second.getComponentId()));
+    assertSame(first, registry.getComponent(first.getComponentId()));
+  }
+
+  @Test
+  @DisplayName("getComponent should return null for a null component ID")
+  void getComponentShouldReturnNullForNullId() {
     registry.add(component);
-    Component result = registry.getComponent("comp1");
-    assertEquals(component, result);
+    assertNull(registry.getComponent(null));
+  }
+
+  @Test
+  @DisplayName("add should not generate an ID for the added component")
+  void addShouldNotGenerateComponentId() {
+    Component child = spy(Component.class);
+    registry.add(child);
+    verify(child, never()).getComponentId();
+  }
+
+  @Test
+  @DisplayName("getComponent should not generate an ID for the other components")
+  void getComponentShouldNotGenerateComponentIds() {
+    Component other = spy(Component.class);
+    Component wanted = new ComponentMock();
+    registry.add(other, wanted);
+
+    assertSame(wanted, registry.getComponent(wanted.getComponentId()));
+    verify(other, never()).getComponentId();
+  }
+
+  @Test
+  @DisplayName("getComponents should keep the order in which components were added")
+  void getComponentsShouldKeepInsertionOrder() {
+    Component first = new ComponentMock();
+    Component second = new ComponentMock();
+    Component third = new ComponentMock();
+    registry.add(first, second, third);
+    registry.remove(second);
+
+    assertEquals(List.of(first, third), registry.getComponents());
   }
 
   @Test

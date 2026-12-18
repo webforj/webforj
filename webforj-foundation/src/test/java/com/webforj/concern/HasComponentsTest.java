@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.webforj.component.Component;
 import com.webforj.component.Composite;
@@ -43,11 +42,10 @@ class HasComponentsTest {
 
   @Test
   void shouldGetComponent() {
-    Component child = mock(Component.class);
-    when(child.getComponentId()).thenReturn("test");
-    component.add(child);
+    Component child = new ConcernComponentMock();
+    component.add(new ConcernComponentMock(), child);
 
-    assertEquals(child, component.getComponent("test"));
+    assertEquals(child, component.getComponent(child.getComponentId()));
   }
 
   class CompositeMock extends Composite<ConcernComponentMock> implements HasComponents {
