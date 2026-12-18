@@ -1,5 +1,6 @@
 package com.webforj.component;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -34,6 +35,7 @@ import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.exceptions.WebforjRestrictedAccessException;
 import com.webforj.exceptions.WebforjRuntimeException;
 import java.util.List;
+import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -1077,10 +1079,9 @@ class DwcComponentTest {
     }
 
     @Test
-    void shouldAttachPrefixAndSuffix() {
-      component = spy(component);
+    void shouldAttachPrefixAndSuffix() throws IllegalAccessException {
       SlotAssigner slotAssigner = mock(SlotAssigner.class);
-      doReturn(slotAssigner).when(component).getSlotAssigner();
+      FieldUtils.writeField(component, "slotAssigner", slotAssigner, true);
 
       Component prefixComponent = mock(Component.class);
       Component suffixComponent = mock(Component.class);
@@ -1090,7 +1091,30 @@ class DwcComponentTest {
       component.onAttach();
 
       verify(slotAssigner, times(1)).attach();
-      verify(slotAssigner, times(1)).attach();
+    }
+
+    @Test
+    void shouldNotCreateSlotAssignerOnAttach() throws IllegalAccessException {
+      component.onAttach();
+
+      assertNull(FieldUtils.readField(component, "slotAssigner", true));
+    }
+
+    @Test
+    void shouldAttachSlotAssignerCreatedAfterAttach() {
+      component.onAttach();
+
+      assertTrue(component.getSlotAssigner().isAttached());
+    }
+
+    @Test
+    void shouldNotAttachSlotAssignerCreatedBeforeAttach() {
+      assertFalse(component.getSlotAssigner().isAttached());
+    }
+
+    @Test
+    void shouldDestroyWithoutSlotAssigner() {
+      assertDoesNotThrow(() -> component.destroy());
     }
   }
 
