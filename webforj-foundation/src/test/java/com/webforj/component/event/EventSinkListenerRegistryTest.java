@@ -180,7 +180,7 @@ class EventSinkListenerRegistryTest {
   }
 
   @Test
-  void shouldObserveTheComponentOnceWhenTheListenerIsAddedAndRemovedRepeatedly() {
+  void shouldNotObserveTheComponentForItsListeners() {
     DwcComponentMock component = spy(new DwcComponentMock());
     EventSinkMock repeatedSink = spy(new EventSinkMock(component, dispatcher, 0));
     when(repeatedSink.isConnected()).thenReturn(true);
@@ -193,7 +193,7 @@ class EventSinkListenerRegistryTest {
       }).remove();
     }
 
-    verify(component, times(1)).addLifecycleObserver(any());
+    verify(component, times(0)).addLifecycleObserver(any());
   }
 
   @Test
@@ -215,6 +215,25 @@ class EventSinkListenerRegistryTest {
 
     assertNull(registry.getCallbackId(first));
     assertNull(registry.getCallbackId(second));
+  }
+
+  @Test
+  void shouldKeepTheCallbackIdsOfSinkWithMultipleCallbacksWhenTheComponentIsDestroyed() {
+    DwcComponentMock component = new DwcComponentMock();
+    EventSinkMock multipleSink = spy(new EventSinkMock(component, dispatcher, 0));
+    when(multipleSink.isConnected()).thenReturn(true);
+    when(multipleSink.isMultipleCallbacks()).thenReturn(true);
+    doReturn("cb-1").when(multipleSink).setCallback(null);
+    registry = new ComponentEventSinkRegistry<>(multipleSink, MouseEnterEvent.class);
+    EventListener<MouseEnterEvent> listener = e -> {
+    };
+    ListenerRegistration<MouseEnterEvent> registration = registry.addEventListener(listener);
+
+    component.destroy();
+
+    assertEquals("cb-1", registry.getCallbackId(listener));
+    registration.remove();
+    verify(multipleSink, times(1)).removeCallback("cb-1");
   }
 
   private static Object field(Object target, String name) throws ReflectiveOperationException {

@@ -1,5 +1,9 @@
 package com.webforj.component.event.sink;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -8,6 +12,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.basis.bbj.proxies.sysgui.BBjControl;
 import com.basis.startup.type.BBjException;
@@ -48,6 +53,34 @@ class AbstractDwcEventSinkTest {
       doThrow(BBjException.class).when(control).setCallback(anyInt(), any(Object.class),
           anyString());
       assertThrows(WebforjRuntimeException.class, () -> sink.setCallback());
+    }
+  }
+
+  @Nested
+  @DisplayName("callback id")
+  class CallbackId {
+    @Test
+    void shouldShareTheIdBetweenSinksWithOneCallback() {
+      String id = sink.setCallback();
+
+      assertNotNull(id);
+      assertFalse(id.isEmpty());
+      assertSame(id, sink.setCallback());
+
+      EventSinkMock other = new EventSinkMock(new DwcComponentMock(), new EventDispatcher(), 0);
+      assertSame(id, other.setCallback());
+    }
+
+    @Test
+    void shouldGiveEveryCallbackItsOwnIdWhenTheSinkHasMultipleCallbacks() {
+      when(sink.isMultipleCallbacks()).thenReturn(true);
+
+      String first = sink.setCallback();
+      String second = sink.setCallback();
+
+      assertNotNull(first);
+      assertNotNull(second);
+      assertNotEquals(first, second);
     }
   }
 
