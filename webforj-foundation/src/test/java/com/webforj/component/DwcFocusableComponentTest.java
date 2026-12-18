@@ -2,9 +2,9 @@ package com.webforj.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -16,11 +16,11 @@ import com.basis.bbj.proxies.sysgui.BBjEditBox;
 import com.basis.startup.type.BBjException;
 import com.webforj.component.event.BlurEvent;
 import com.webforj.component.event.FocusEvent;
-import com.webforj.component.event.MouseEnterEvent;
 import com.webforj.dispatcher.EventListener;
 import com.webforj.dispatcher.ListenerRegistration;
 import com.webforj.exceptions.WebforjRuntimeException;
 import java.lang.reflect.InvocationTargetException;
+import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -174,5 +174,51 @@ class DwcFocusableComponentTest {
       assertEquals(0, component.getEventListeners(BlurEvent.class).size());
     }
   }
-}
 
+  @Nested
+  @DisplayName("Focus helper")
+  class FocusHelper {
+
+    @Test
+    @DisplayName("is not created when the component is attached without using it")
+    void shouldNotCreateFocusMixinOnAttach() throws IllegalAccessException {
+      component.attachControlCallbacks();
+      component.onAttach();
+
+      assertNull(FieldUtils.readField(component, "focusMixin", true));
+    }
+
+    @Test
+    @DisplayName("is not created when the default state is read before the control exists")
+    void shouldNotCreateFocusMixinWhenReadingDefaults() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+
+      assertTrue(component.isEnabled());
+      assertTrue(component.isFocusable());
+      assertNull(FieldUtils.readField(component, "focusMixin", true));
+    }
+
+    @Test
+    @DisplayName("reports the state set before the control exists")
+    void shouldReportStateSetBeforeControlExists() throws IllegalAccessException {
+      ReflectionUtils.nullifyControl(component);
+      component.setEnabled(false);
+      component.setFocusable(false);
+
+      assertFalse(component.isEnabled());
+      assertFalse(component.isFocusable());
+    }
+
+    @Test
+    @DisplayName("applies a state set before the attach")
+    void shouldApplyStateSetBeforeAttach() throws IllegalAccessException, BBjException {
+      ReflectionUtils.nullifyControl(component);
+      component.setEnabled(false);
+      ReflectionUtils.unNullifyControl(component, control);
+
+      component.onAttach();
+
+      verify(control, times(1)).setEnabled(false);
+    }
+  }
+}

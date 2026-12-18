@@ -69,7 +69,8 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   private final String nodeName;
   private final Map<String, ComponentEventSinkRegistry<ElementEvent>> registries = new HashMap<>();
   private final Map<String, Object> properties = new HashMap<>();
-  private final DwcFocusableMixin<Element> focusableMixin = new DwcFocusableMixin<>(this);
+  // created on first use: most elements never change their focus or enabled state
+  private DwcFocusableMixin<Element> focusableMixin = null;
   private SlotRegistry slotRegistry = new SlotRegistry();
   private final JsExecutor jsExecutor = new ElementJsExecutor(this);
   private final ComponentEventSinkRegistry<ElementDefinedEvent> definedEventSinkListenerRegistry =
@@ -572,7 +573,7 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public Element setEnabled(boolean enabled) {
-    return focusableMixin.setEnabled(enabled);
+    return getFocusableMixin().setEnabled(enabled);
   }
 
   /**
@@ -581,7 +582,12 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public boolean isEnabled() {
-    return focusableMixin.isEnabled();
+    // a component which is not created yet and never had its state changed is enabled
+    if (focusableMixin == null && inferControl() == null) {
+      return true;
+    }
+
+    return getFocusableMixin().isEnabled();
   }
 
   /**
@@ -590,7 +596,7 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public Element setFocusable(boolean focusable) {
-    return focusableMixin.setFocusable(focusable);
+    return getFocusableMixin().setFocusable(focusable);
   }
 
   /**
@@ -599,7 +605,7 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public boolean isFocusable() {
-    return focusableMixin.isFocusable();
+    return focusableMixin == null || focusableMixin.isFocusable();
   }
 
   /**
@@ -608,7 +614,7 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public Element focus() {
-    return focusableMixin.focus();
+    return getFocusableMixin().focus();
   }
 
   /**
@@ -617,7 +623,7 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public ListenerRegistration<FocusEvent> addFocusListener(EventListener<FocusEvent> listener) {
-    return focusableMixin.addFocusListener(listener);
+    return getFocusableMixin().addFocusListener(listener);
   }
 
   /**
@@ -626,7 +632,7 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   @ExcludeFromJacocoGeneratedReport
   public ListenerRegistration<BlurEvent> addBlurListener(EventListener<BlurEvent> listener) {
-    return focusableMixin.addBlurListener(listener);
+    return getFocusableMixin().addBlurListener(listener);
   }
 
   /**
@@ -713,7 +719,9 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
   @Override
   protected void attachControlCallbacks() {
     super.attachControlCallbacks();
-    focusableMixin.attachControlCallbacks();
+    if (focusableMixin != null) {
+      focusableMixin.attachControlCallbacks();
+    }
 
     if (whenDefinedResults.isEmpty() && DefinedElementNames.contains(getNodeName())) {
       isDefined = true;
@@ -735,7 +743,9 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
     }
 
     super.onAttach();
-    focusableMixin.onAttach();
+    if (focusableMixin != null) {
+      focusableMixin.onAttach();
+    }
 
     if (disableOnClick) {
       setDisableOnClick(disableOnClick);
@@ -818,6 +828,14 @@ public final class Element extends DwcContainer<Element> implements HasFocus<Ele
     } catch (IllegalAccessException e) {
       throw new WebforjRuntimeException(e);
     }
+  }
+
+  private DwcFocusableMixin<Element> getFocusableMixin() {
+    if (focusableMixin == null) {
+      focusableMixin = new DwcFocusableMixin<>(this);
+    }
+
+    return focusableMixin;
   }
 
   /**
