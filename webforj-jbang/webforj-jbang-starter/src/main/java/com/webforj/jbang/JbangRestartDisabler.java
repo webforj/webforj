@@ -1,6 +1,5 @@
 package com.webforj.jbang;
 
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationRunListener;
 
 /**
@@ -21,11 +20,9 @@ public final class JbangRestartDisabler implements SpringApplicationRunListener 
 
   /**
    * Creates the run listener.
-   *
-   * @param application the application being started
-   * @param args the application arguments
    */
-  public JbangRestartDisabler(SpringApplication application, String[] args) {
+  @SuppressWarnings("java:S1118")
+  public JbangRestartDisabler() {
     System.setProperty(RESTART_ENABLED_PROPERTY, "false");
   }
 }

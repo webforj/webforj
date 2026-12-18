@@ -16,7 +16,6 @@ import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationRunListener;
 import org.springframework.boot.bootstrap.ConfigurableBootstrapContext;
 import org.springframework.boot.devtools.restart.DefaultRestartInitializer;
@@ -55,10 +54,9 @@ public final class RestartClasspathAugmenter implements SpringApplicationRunList
   /**
    * Creates the run listener. This constructor is used by Spring Boot.
    *
-   * @param application the application being started
    * @param args the application arguments
    */
-  public RestartClasspathAugmenter(SpringApplication application, String[] args) {
+  public RestartClasspathAugmenter(String[] args) {
     this.args = args.clone();
     this.devtoolsPresence = RestartClasspathAugmenter::isDevtoolsPresent;
   }
