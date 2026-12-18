@@ -1,7 +1,6 @@
 package com.webforj.component.event;
 
 import com.webforj.component.Component;
-import com.webforj.component.ComponentLifecycleObserver;
 import com.webforj.component.event.sink.DwcEventSink;
 import com.webforj.dispatcher.EventDispatcher;
 import com.webforj.dispatcher.EventListener;
@@ -30,7 +29,6 @@ public class EventSinkListenerRegistry<E extends EventObject, T> {
   private List<DwcListenerRegistration> registrations = null;
   private String singleCallbackId = "";
   private Map<EventListener<E>, String> callbackIds = null;
-  private boolean observingDestroy = false;
 
   /**
    * Creates a new EventSinkManager.
@@ -104,6 +102,8 @@ public class EventSinkListenerRegistry<E extends EventObject, T> {
    * @return the callback id for the given listener if the registry is connected
    */
   public String getCallbackId(EventListener<E> listener) {
+    clearSingleCallbackWhenDestroyed();
+
     if (!singleCallbackId.equals("")) {
       return singleCallbackId;
     }
@@ -121,26 +121,14 @@ public class EventSinkListenerRegistry<E extends EventObject, T> {
   }
 
   /**
-   * Forgets the single callback when the component is destroyed.
-   *
-   * <p>
-   * The component is observed once, however often the listeners of the event are added and removed.
-   * </p>
-   *
-   * @param component the component of the sink
+   * Clears the single callback id when the component of the sink is destroyed.
    */
-  private void observeDestroy(Object component) {
-    if (observingDestroy || !(component instanceof Component)) {
-      return;
+  private void clearSingleCallbackWhenDestroyed() {
+    if (!"".equals(singleCallbackId) && sink.getComponent() instanceof Component component
+        && component.isDestroyed()) {
+      callbackIds = null;
+      singleCallbackId = "";
     }
-
-    observingDestroy = true;
-    ((Component) component).addLifecycleObserver((destroyed, lifecycleEvent) -> {
-      if (lifecycleEvent == ComponentLifecycleObserver.LifecycleEvent.DESTROY) {
-        callbackIds = null;
-        singleCallbackId = "";
-      }
-    });
   }
 
   /**
@@ -200,6 +188,7 @@ public class EventSinkListenerRegistry<E extends EventObject, T> {
     }
 
     void connect() {
+      clearSingleCallbackWhenDestroyed();
       DwcEventSink<T> eventSink = getSink();
 
       if (eventSink.isMultipleCallbacks()) {
@@ -208,8 +197,6 @@ public class EventSinkListenerRegistry<E extends EventObject, T> {
       } else {
         if (singleCallbackId.equals("")) {
           singleCallbackId = eventSink.setCallback(options);
-          putCallbackId(singleCallbackId);
-          observeDestroy(eventSink.getComponent());
         }
       }
     }

@@ -19,6 +19,8 @@ import java.util.UUID;
  * @since 23.05
  */
 public abstract class AbstractDwcEventSink implements DwcEventSink<Component> {
+  private static final String SINGLE_CALLBACK_ID = "single-callback";
+
   private final DwcComponent<?> component;
   private EventDispatcher dispatcher;
   private final Object eventType;
@@ -132,7 +134,8 @@ public abstract class AbstractDwcEventSink implements DwcEventSink<Component> {
    * @param handler The event handler instance
    * @param callback The callback method name as defined in the handler
    *
-   * @return the callback id.
+   * @return the callback id. It is unique for a sink with {@link #isMultipleCallbacks() multiple
+   *         callbacks} and the same for every other sink.
    *
    * @throws BBjException if the callback cannot be set.
    */
@@ -140,7 +143,7 @@ public abstract class AbstractDwcEventSink implements DwcEventSink<Component> {
       String callback) throws BBjException {
     if (control != null) {
       control.setCallback(Integer.valueOf(String.valueOf(eventType)), handler, callback);
-      return UUID.randomUUID().toString();
+      return isMultipleCallbacks() ? UUID.randomUUID().toString() : SINGLE_CALLBACK_ID;
     }
 
     return null;

@@ -18,7 +18,8 @@ public interface DwcEventSink<T> {
    *
    * @param options An options object
    *
-   * @return the callback id.
+   * @return the callback id. It is unique for a sink with {@link #isMultipleCallbacks() multiple
+   *         callbacks}. Any other sink can return the same id as another sink.
    * @throws WebforjRuntimeException if the callback cannot be set.
    */
   public String setCallback(Object options);
