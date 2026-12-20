@@ -352,10 +352,10 @@ class DwcListTest {
       component.add("key-1", "value-1");
       component.add("key-2", "value-2");
       component.add("key-3", "value-3");
+      ListItem missing = new ListItem("Does not exist");
 
       assertThrows(IllegalArgumentException.class, () -> component.selectKey("key-4"));
-      assertThrows(IllegalArgumentException.class,
-          () -> component.select(new ListItem("Does not exist")));
+      assertThrows(IllegalArgumentException.class, () -> component.select(missing));
       assertThrows(IndexOutOfBoundsException.class, () -> component.selectIndex(3));
     }
   }

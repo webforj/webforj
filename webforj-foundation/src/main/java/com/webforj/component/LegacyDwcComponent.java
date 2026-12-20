@@ -635,7 +635,7 @@ public abstract class LegacyDwcComponent extends Component
     return this;
   }
 
-  /*
+  /**
    * Returns whether or not a component can receive focus via navigation with the Tab key.
    *
    * @return True is component can be focused, false if not.

@@ -283,7 +283,7 @@ public class RoutePattern {
       }
     }
 
-    if (!endsWithSlash && urlBuilder.length() > 0
+    if (!endsWithSlash && !urlBuilder.isEmpty()
         && urlBuilder.charAt(urlBuilder.length() - 1) == '/') {
       urlBuilder.deleteCharAt(urlBuilder.length() - 1);
     }
